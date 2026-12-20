@@ -45,6 +45,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,9 +66,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import com.example.data.api.PlanItemInputDto
 import com.example.domain.model.WorkoutCalendarState
 import com.example.domain.model.WorkoutExercise
 import com.example.domain.model.WorkoutPlan
@@ -82,15 +88,42 @@ import java.util.Calendar
 
 private val WEEK_DAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
 
+private val MUSCLE_GROUPS: List<Pair<String, String>> =
+  listOf(
+    "chest" to "Грудь",
+    "back" to "Спина",
+    "legs" to "Ноги",
+    "shoulders" to "Плечи",
+    "arms" to "Руки",
+    "core" to "Кор",
+    "cardio" to "Кардио",
+    "full_body" to "Всё тело",
+  )
+
+private fun muscleGroupRu(code: String): String =
+  MUSCLE_GROUPS.firstOrNull { it.first == code }?.second ?: code
+
+private data class DraftPlanExercise(
+  val exerciseId: Int,
+  val name: String,
+  val muscleGroup: String,
+  val targetSets: Int = 3,
+  val targetReps: Int = 10,
+  val targetWeightKg: Int = 0,
+)
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiaryScreen(
   state: UGymUiState,
   strings: UGymStrings,
   contentPadding: PaddingValues,
-  onCreatePlan: (title: String, scheduleDays: List<String>) -> Unit,
-  onEditPlan: (plan: WorkoutPlan, title: String, scheduleDays: List<String>) -> Unit,
+  openCreatePlanSignal: Int = 0,
+  onCreatePlan: (title: String, scheduleDays: List<String>, items: List<PlanItemInputDto>) -> Unit,
+  onEditPlan: (plan: WorkoutPlan, title: String, scheduleDays: List<String>, items: List<PlanItemInputDto>) -> Unit,
+  onCreateCustomExercise: (name: String, muscleGroup: String, onCreated: (WorkoutExercise) -> Unit) -> Unit = { _, _, _ -> },
   onActivatePlan: (WorkoutPlan) -> Unit,
+  onDeactivatePlan: (WorkoutPlan) -> Unit = {},
   onDeletePlan: (Int) -> Unit,
   onAdjustSets: (exerciseId: String, delta: Int) -> Unit,
   onAdjustReps: (exerciseId: String, delta: Int) -> Unit,
@@ -103,58 +136,60 @@ fun DiaryScreen(
   var showCreateDialog by remember { mutableStateOf(false) }
   var editingPlan by remember { mutableStateOf<WorkoutPlan?>(null) }
   var deletingPlan by remember { mutableStateOf<WorkoutPlan?>(null) }
+  var handledCreateSignal by rememberSaveable { mutableIntStateOf(openCreatePlanSignal) }
 
-  var draftName by remember { mutableStateOf("") }
-  var draftDays by remember { mutableStateOf(listOf("Пн", "Ср", "Пт")) }
+  LaunchedEffect(openCreatePlanSignal) {
+    if (openCreatePlanSignal > handledCreateSignal) {
+      handledCreateSignal = openCreatePlanSignal
+      showCreateDialog = true
+    }
+  }
 
   if (showCreateDialog) {
-    UGymPopupDialog(
+    PlanEditorModal(
       title = strings.createPlanTitle,
-      category = FeedbackCategory.INFO,
-      confirmText = strings.saveButton,
-      cancelText = strings.cancelButton,
-      iconOverride = Icons.Filled.Add,
-      onConfirm = {
-        onCreatePlan(draftName, draftDays)
-        showCreateDialog = false
-      },
+      initialName = "",
+      initialDays = listOf("Пн", "Ср", "Пт"),
+      initialExercises = emptyList(),
+      availableExercises = state.availableExercises,
+      nameLabel = strings.planNameLabel,
+      saveButtonText = strings.saveButton,
+      onCreateCustomExercise = onCreateCustomExercise,
       onDismiss = { showCreateDialog = false },
-      content = {
-        PlanEditorFields(
-          name = draftName,
-          onNameChange = { draftName = it },
-          selectedDays = draftDays,
-          onToggleDay = { day ->
-            draftDays = if (draftDays.contains(day)) draftDays - day else WEEK_DAYS.filter { it in draftDays || it == day }
-          },
-          label = strings.planNameLabel,
-        )
+      onSave = { name, days, items ->
+        onCreatePlan(name, days, items)
+        showCreateDialog = false
       },
     )
   }
 
   editingPlan?.let { targetPlan ->
-    UGymPopupDialog(
+    val initialDrafts =
+      remember(targetPlan) {
+        targetPlan.exercises.mapIndexed { idx, ex ->
+          DraftPlanExercise(
+            exerciseId = ex.backendExerciseId ?: (idx + 1),
+            name = ex.name,
+            muscleGroup = ex.muscleGroup,
+            targetSets = ex.targetSets.coerceIn(1, 20),
+            targetReps = ex.defaultReps.coerceIn(1, 200),
+            targetWeightKg = ex.defaultWeightKg.coerceAtLeast(0),
+          )
+        }
+      }
+    PlanEditorModal(
       title = "Редактировать план",
-      category = FeedbackCategory.INFO,
-      confirmText = strings.saveButton,
-      cancelText = strings.cancelButton,
-      iconOverride = Icons.Outlined.Edit,
-      onConfirm = {
-        onEditPlan(targetPlan, draftName, draftDays)
-        editingPlan = null
-      },
+      initialName = targetPlan.planHeader,
+      initialDays = targetPlan.scheduleDays.ifEmpty { listOf("Пн", "Ср", "Пт") },
+      initialExercises = initialDrafts,
+      availableExercises = state.availableExercises,
+      nameLabel = strings.planNameLabel,
+      saveButtonText = strings.saveButton,
+      onCreateCustomExercise = onCreateCustomExercise,
       onDismiss = { editingPlan = null },
-      content = {
-        PlanEditorFields(
-          name = draftName,
-          onNameChange = { draftName = it },
-          selectedDays = draftDays,
-          onToggleDay = { day ->
-            draftDays = if (draftDays.contains(day)) draftDays - day else WEEK_DAYS.filter { it in draftDays || it == day }
-          },
-          label = strings.planNameLabel,
-        )
+      onSave = { name, days, items ->
+        onEditPlan(targetPlan, name, days, items)
+        editingPlan = null
       },
     )
   }
@@ -175,9 +210,13 @@ fun DiaryScreen(
     )
   }
 
-  val activePlan = state.workoutPlan
+  val activePlan = state.activeWorkoutPlan
   val otherPlans =
-    state.workoutPlans.filter { it.id != activePlan.id }
+    if (activePlan != null) {
+      state.workoutPlans.filter { it.id != activePlan.id }
+    } else {
+      state.workoutPlans
+    }
   val calendarCount = state.workoutCalendar.completedDaysCount
 
   Box(
@@ -195,55 +234,6 @@ fun DiaryScreen(
         ),
       verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-      // Header
-      item {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(
-              text = strings.diaryTitle,
-              style = MaterialTheme.typography.headlineLarge,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-            Text(
-              text = "Планы, подходы и посещаемость",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-          }
-
-          Button(
-            onClick = {
-              draftName = ""
-              draftDays = listOf("Пн", "Ср", "Пт")
-              showCreateDialog = true
-            },
-            shape = CircleShape,
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-              ),
-            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-            modifier = Modifier.testTag("new_plan_button"),
-          ) {
-            Icon(
-              imageVector = Icons.Filled.Add,
-              contentDescription = null,
-              modifier = Modifier.size(16.dp),
-            )
-            Text(
-              text = strings.newPlanButton,
-              style = MaterialTheme.typography.labelMedium,
-              modifier = Modifier.padding(start = 6.dp),
-            )
-          }
-        }
-      }
-
       // Segmented Tabs: Мои планы | Календарь · N
       item {
         SegmentedTabBar(
@@ -258,22 +248,71 @@ fun DiaryScreen(
         AnimatedContent(targetState = selectedTab, label = "diary_tab_switch") { tab ->
           if (tab == 0) {
             Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-              // Active Plan Card
-              ActiveWorkoutPlanCard(
-                plan = activePlan,
-                expanded = isActivePlanExpanded,
-                onToggleExpand = { isActivePlanExpanded = !isActivePlanExpanded },
-                onEdit = {
-                  draftName = activePlan.planHeader
-                  draftDays = activePlan.scheduleDays.ifEmpty { listOf("Пн", "Ср", "Пт") }
-                  editingPlan = activePlan
-                },
-                onAdjustSets = onAdjustSets,
-                onAdjustReps = onAdjustReps,
-                onSaveTodayWorkout = onSaveTodayWorkout,
-              )
+              // Active Plan Card (only when an active plan is selected)
+              if (activePlan != null) {
+                ActiveWorkoutPlanCard(
+                  plan = activePlan,
+                  expanded = isActivePlanExpanded,
+                  onToggleExpand = { isActivePlanExpanded = !isActivePlanExpanded },
+                  onEdit = { editingPlan = activePlan },
+                  onDeactivate = { onDeactivatePlan(activePlan) },
+                  onAdjustSets = onAdjustSets,
+                  onAdjustReps = onAdjustReps,
+                  onSaveTodayWorkout = onSaveTodayWorkout,
+                )
+              } else if (otherPlans.isEmpty()) {
+                UGymCard(modifier = Modifier.fillMaxWidth()) {
+                  Column(
+                    modifier = Modifier.fillMaxWidth().padding(20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                  ) {
+                    Text(
+                      text = "Нет планов тренировок",
+                      style = MaterialTheme.typography.titleMedium,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                      text = "Создайте свой первый план и отмечайте подходы в дневнике",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      textAlign = TextAlign.Center,
+                    )
+                    Button(
+                      onClick = { showCreateDialog = true },
+                      shape = RoundedCornerShape(12.dp),
+                      modifier = Modifier.fillMaxWidth().height(46.dp),
+                    ) {
+                      Icon(imageVector = Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                      Text(
+                        text = strings.newPlanButton,
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(start = 6.dp),
+                      )
+                    }
+                  }
+                }
+              } else {
+                UGymCard(modifier = Modifier.fillMaxWidth()) {
+                  Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    Text(
+                      text = "Активный план не выбран",
+                      style = MaterialTheme.typography.titleMedium,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                      text = "Раскройте любой план ниже и нажмите «Сделать активным планом»",
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+                }
+              }
 
-              // Other Plans Section
+              // Other Plans (or All Plans when no active plan is selected)
               if (otherPlans.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                   Row(
@@ -282,7 +321,7 @@ fun DiaryScreen(
                     verticalAlignment = Alignment.CenterVertically,
                   ) {
                     Text(
-                      text = "Другие планы",
+                      text = if (activePlan != null) "Другие планы" else "Мои планы",
                       style = MaterialTheme.typography.titleMedium,
                       color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -306,11 +345,7 @@ fun DiaryScreen(
                         isActivePlanExpanded = true
                         onActivatePlan(other)
                       },
-                      onEdit = {
-                        draftName = other.planHeader
-                        draftDays = other.scheduleDays
-                        editingPlan = other
-                      },
+                      onEdit = { editingPlan = other },
                       onDelete = { deletingPlan = other },
                     )
                   }
@@ -335,10 +370,10 @@ private fun ActiveWorkoutPlanCard(
   expanded: Boolean,
   onToggleExpand: () -> Unit,
   onEdit: () -> Unit,
+  onDeactivate: () -> Unit,
   onAdjustSets: (exerciseId: String, delta: Int) -> Unit,
   onAdjustReps: (exerciseId: String, delta: Int) -> Unit,
   onSaveTodayWorkout: () -> Unit,
-  onLoadCalendar: (month: String?, fromDate: String?, toDate: String?) -> Unit = { _, _, _ -> },
 ) {
   val totalTarget = plan.totalTargetSets.coerceAtLeast(1)
   val totalLogged = plan.totalLoggedSetsToday
@@ -460,12 +495,29 @@ private fun ActiveWorkoutPlanCard(
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
           // Exercises with Sets & Reps Steppers
           if (plan.exercises.isEmpty()) {
-            Text(
-              text = "Добавьте упражнения в план или выберите готовый план",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(vertical = 8.dp),
-            )
+            Column(
+              modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+              Text(
+                text = "В этом плане ещё нет упражнений",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              TextButton(onClick = onEdit) {
+                Icon(
+                  imageVector = Icons.Filled.Add,
+                  contentDescription = null,
+                  modifier = Modifier.size(16.dp),
+                )
+                Text(
+                  text = "Добавить упражнения",
+                  style = MaterialTheme.typography.labelLarge,
+                  modifier = Modifier.padding(start = 6.dp),
+                )
+              }
+            }
           } else {
             plan.exercises.forEachIndexed { idx, exercise ->
               if (idx > 0) {
@@ -499,6 +551,17 @@ private fun ActiveWorkoutPlanCard(
               text = "Завершить и сохранить в дневник",
               style = MaterialTheme.typography.labelLarge,
               modifier = Modifier.padding(start = 8.dp),
+            )
+          }
+
+          TextButton(
+            onClick = onDeactivate,
+            modifier = Modifier.fillMaxWidth().height(40.dp),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+          ) {
+            Text(
+              text = "Снять с активных",
+              style = MaterialTheme.typography.labelMedium,
             )
           }
         }
@@ -686,11 +749,25 @@ private fun OtherPlanCard(
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
           if (plan.exercises.isEmpty()) {
-            Text(
-              text = "Упражнения ещё не добавлены",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "Упражнения ещё не добавлены",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+              )
+              TextButton(onClick = onEdit, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
+                Icon(imageVector = Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                Text(
+                  text = "Добавить",
+                  style = MaterialTheme.typography.labelMedium,
+                  modifier = Modifier.padding(start = 4.dp),
+                )
+              }
+            }
           } else {
             plan.exercises.forEach { ex ->
               Row(
@@ -1243,6 +1320,524 @@ private fun MonthCalendarBlock(
               }
             }
           }
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlanEditorModal(
+  title: String,
+  initialName: String,
+  initialDays: List<String>,
+  initialExercises: List<DraftPlanExercise>,
+  availableExercises: List<WorkoutExercise>,
+  nameLabel: String,
+  saveButtonText: String,
+  onCreateCustomExercise: (name: String, muscleGroup: String, onCreated: (WorkoutExercise) -> Unit) -> Unit,
+  onDismiss: () -> Unit,
+  onSave: (name: String, scheduleDays: List<String>, items: List<PlanItemInputDto>) -> Unit,
+) {
+  var name by remember { mutableStateOf(initialName) }
+  var selectedDays by remember { mutableStateOf(initialDays) }
+  var draftExercises by remember { mutableStateOf(initialExercises) }
+  var searchQuery by remember { mutableStateOf("") }
+  var showCustomExerciseForm by remember { mutableStateOf(false) }
+  var customName by remember { mutableStateOf("") }
+  var customMuscleGroup by remember { mutableStateOf("chest") }
+
+  val addedIds = remember(draftExercises) { draftExercises.map { it.exerciseId }.toSet() }
+  val filteredCatalog =
+    remember(availableExercises, searchQuery) {
+      val q = searchQuery.trim().lowercase()
+      if (q.isEmpty()) {
+        availableExercises
+      } else {
+        availableExercises.filter { ex ->
+          ex.name.lowercase().contains(q) ||
+            muscleGroupRu(ex.muscleGroup).lowercase().contains(q)
+        }
+      }
+    }
+
+  Dialog(
+    onDismissRequest = onDismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+  ) {
+    Surface(
+      modifier = Modifier.fillMaxSize(),
+      color = MaterialTheme.colorScheme.surface,
+    ) {
+      Column(modifier = Modifier.fillMaxSize().imePadding()) {
+        // Top Header
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .windowInsetsPadding(WindowInsets.statusBars)
+              .padding(horizontal = 8.dp, vertical = 10.dp),
+        ) {
+          IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.align(Alignment.CenterStart),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Close,
+              contentDescription = "Закрыть",
+              tint = MaterialTheme.colorScheme.onSurface,
+            )
+          }
+          Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.Center),
+          )
+        }
+
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        LazyColumn(
+          modifier = Modifier.weight(1f).fillMaxWidth(),
+          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+          verticalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+          // Plan name + schedule days
+          item {
+            PlanEditorFields(
+              name = name,
+              onNameChange = { name = it },
+              selectedDays = selectedDays,
+              onToggleDay = { day ->
+                selectedDays =
+                  if (selectedDays.contains(day)) selectedDays - day
+                  else WEEK_DAYS.filter { it in selectedDays || it == day }
+              },
+              label = nameLabel,
+            )
+          }
+
+          // Exercises currently in plan
+          item {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "Упражнения в плане",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              Text(
+                text = "${draftExercises.size}",
+                style = MonoTextStyles.small,
+                color = MaterialTheme.colorScheme.primary,
+              )
+            }
+          }
+
+          if (draftExercises.isEmpty()) {
+            item {
+              UGymCard(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                  text = "Пока нет упражнений. Выберите их из каталога ниже или создайте своё.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  modifier = Modifier.fillMaxWidth().padding(14.dp),
+                )
+              }
+            }
+          } else {
+            items(draftExercises, key = { "draft_${it.exerciseId}" }) { item ->
+              DraftExerciseCard(
+                item = item,
+                onUpdate = { updated ->
+                  draftExercises = draftExercises.map { if (it.exerciseId == item.exerciseId) updated else it }
+                },
+                onRemove = {
+                  draftExercises = draftExercises.filterNot { it.exerciseId == item.exerciseId }
+                },
+              )
+            }
+          }
+
+          // Catalog & Custom Exercise section
+          item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text = "Добавить упражнение",
+                  style = MaterialTheme.typography.titleMedium,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                TextButton(
+                  onClick = { showCustomExerciseForm = !showCustomExerciseForm },
+                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                  Icon(
+                    imageVector = if (showCustomExerciseForm) Icons.Filled.Close else Icons.Filled.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Text(
+                    text = if (showCustomExerciseForm) "Скрыть" else "Создать своё",
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(start = 4.dp),
+                  )
+                }
+              }
+
+              AnimatedVisibility(visible = showCustomExerciseForm) {
+                UGymCard(modifier = Modifier.fillMaxWidth()) {
+                  Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                  ) {
+                    OutlinedTextField(
+                      value = customName,
+                      onValueChange = { customName = it },
+                      label = { Text("Название упражнения") },
+                      singleLine = true,
+                      shape = RoundedCornerShape(12.dp),
+                      modifier = Modifier.fillMaxWidth(),
+                    )
+                    FlowRow(
+                      horizontalArrangement = Arrangement.spacedBy(6.dp),
+                      verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                      MUSCLE_GROUPS.forEach { (code, ruLabel) ->
+                        val active = customMuscleGroup == code
+                        Box(
+                          modifier =
+                            Modifier
+                              .clip(RoundedCornerShape(10.dp))
+                              .background(
+                                if (active) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.surfaceContainerLow,
+                              )
+                              .border(
+                                1.dp,
+                                if (active) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(10.dp),
+                              )
+                              .clickable { customMuscleGroup = code }
+                              .padding(horizontal = 10.dp, vertical = 6.dp),
+                        ) {
+                          Text(
+                            text = ruLabel,
+                            style = MaterialTheme.typography.labelSmall,
+                            color =
+                              if (active) MaterialTheme.colorScheme.onPrimary
+                              else MaterialTheme.colorScheme.onSurface,
+                          )
+                        }
+                      }
+                    }
+                    Button(
+                      onClick = {
+                        val trimmed = customName.trim()
+                        if (trimmed.isNotEmpty()) {
+                          onCreateCustomExercise(trimmed, customMuscleGroup) { created ->
+                            val exId = created.backendExerciseId ?: return@onCreateCustomExercise
+                            if (draftExercises.none { it.exerciseId == exId }) {
+                              draftExercises =
+                                draftExercises +
+                                  DraftPlanExercise(
+                                    exerciseId = exId,
+                                    name = created.name,
+                                    muscleGroup = created.muscleGroup,
+                                  )
+                            }
+                          }
+                          customName = ""
+                          showCustomExerciseForm = false
+                        }
+                      },
+                      enabled = customName.trim().isNotEmpty(),
+                      shape = RoundedCornerShape(12.dp),
+                      modifier = Modifier.fillMaxWidth().height(42.dp),
+                    ) {
+                      Text(text = "Создать и добавить в план", style = MaterialTheme.typography.labelLarge)
+                    }
+                  }
+                }
+              }
+
+              OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Поиск упражнения...") },
+                leadingIcon = {
+                  Icon(
+                    imageVector = Icons.Filled.Search,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                },
+                trailingIcon = {
+                  if (searchQuery.isNotEmpty()) {
+                    IconButton(onClick = { searchQuery = "" }) {
+                      Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Очистить",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                    }
+                  }
+                },
+                singleLine = true,
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth(),
+              )
+            }
+          }
+
+          if (filteredCatalog.isEmpty()) {
+            item {
+              Text(
+                text = "Ничего не найдено. Нажмите «Создать своё», чтобы добавить новое упражнение.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+              )
+            }
+          } else {
+            items(filteredCatalog, key = { "cat_${it.backendExerciseId ?: it.id}" }) { ex ->
+              val exId = ex.backendExerciseId
+              val isAdded = exId != null && addedIds.contains(exId)
+              UGymCard(
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                  if (exId != null) {
+                    draftExercises =
+                      if (isAdded) {
+                        draftExercises.filterNot { it.exerciseId == exId }
+                      } else {
+                        draftExercises +
+                          DraftPlanExercise(
+                            exerciseId = exId,
+                            name = ex.name,
+                            muscleGroup = ex.muscleGroup,
+                          )
+                      }
+                  }
+                },
+              ) {
+                Row(
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Column(
+                    modifier = Modifier.weight(1f).padding(end = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                  ) {
+                    Text(
+                      text = ex.name,
+                      style = MaterialTheme.typography.bodyMedium,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                      text = muscleGroupRu(ex.muscleGroup),
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
+                  Box(
+                    modifier =
+                      Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .background(
+                          if (isAdded) MaterialTheme.colorScheme.primary
+                          else MaterialTheme.colorScheme.secondaryContainer,
+                        ),
+                    contentAlignment = Alignment.Center,
+                  ) {
+                    Icon(
+                      imageVector = if (isAdded) Icons.Filled.Check else Icons.Filled.Add,
+                      contentDescription = if (isAdded) "Добавлено" else "Добавить",
+                      tint =
+                        if (isAdded) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.primary,
+                      modifier = Modifier.size(16.dp),
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+
+        // Sticky Bottom Save Bar
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .windowInsetsPadding(WindowInsets.navigationBars)
+              .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+          Button(
+            onClick = {
+              val items =
+                draftExercises.mapIndexed { idx, d ->
+                  PlanItemInputDto(
+                    exerciseId = d.exerciseId,
+                    sortOrder = idx,
+                    targetSets = d.targetSets.coerceIn(1, 20),
+                    targetReps = d.targetReps.coerceIn(1, 200),
+                    targetWeightGrams = d.targetWeightKg.coerceAtLeast(0) * 1000,
+                  )
+                }
+              onSave(name.trim(), selectedDays, items)
+            },
+            enabled = name.trim().isNotEmpty(),
+            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("save_plan_modal_button"),
+            shape = RoundedCornerShape(14.dp),
+            colors =
+              ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+          ) {
+            Text(
+              text = saveButtonText,
+              style = MaterialTheme.typography.labelLarge,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun DraftExerciseCard(
+  item: DraftPlanExercise,
+  onUpdate: (DraftPlanExercise) -> Unit,
+  onRemove: () -> Unit,
+) {
+  UGymCard(modifier = Modifier.fillMaxWidth()) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+          Text(
+            text = item.name,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Text(
+            text = muscleGroupRu(item.muscleGroup),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+        IconButton(onClick = onRemove, modifier = Modifier.size(30.dp)) {
+          Icon(
+            imageVector = Icons.Filled.Close,
+            contentDescription = "Убрать упражнение",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+          )
+        }
+      }
+
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        CompactStepper(
+          label = "Подх.",
+          value = item.targetSets,
+          onDecrement = { onUpdate(item.copy(targetSets = (item.targetSets - 1).coerceAtLeast(1))) },
+          onIncrement = { onUpdate(item.copy(targetSets = (item.targetSets + 1).coerceAtMost(20))) },
+          modifier = Modifier.weight(1f),
+        )
+        CompactStepper(
+          label = "Повт.",
+          value = item.targetReps,
+          onDecrement = { onUpdate(item.copy(targetReps = (item.targetReps - 1).coerceAtLeast(1))) },
+          onIncrement = { onUpdate(item.copy(targetReps = (item.targetReps + 1).coerceAtMost(200))) },
+          modifier = Modifier.weight(1f),
+        )
+        CompactStepper(
+          label = "Вес, кг",
+          value = item.targetWeightKg,
+          onDecrement = { onUpdate(item.copy(targetWeightKg = (item.targetWeightKg - 5).coerceAtLeast(0))) },
+          onIncrement = { onUpdate(item.copy(targetWeightKg = (item.targetWeightKg + 5).coerceAtMost(500))) },
+          modifier = Modifier.weight(1f),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun CompactStepper(
+  label: String,
+  value: Int,
+  onDecrement: () -> Unit,
+  onIncrement: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier,
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Surface(
+      shape = RoundedCornerShape(10.dp),
+      color = MaterialTheme.colorScheme.surfaceContainerLow,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().height(36.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        IconButton(onClick = onDecrement, modifier = Modifier.size(28.dp)) {
+          Icon(
+            imageVector = Icons.Filled.Remove,
+            contentDescription = "Уменьшить",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+          )
+        }
+        Text(
+          text = value.toString(),
+          style = MonoTextStyles.small,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        IconButton(onClick = onIncrement, modifier = Modifier.size(28.dp)) {
+          Icon(
+            imageVector = Icons.Filled.Add,
+            contentDescription = "Увеличить",
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(14.dp),
+          )
         }
       }
     }

@@ -25,11 +25,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,7 +49,6 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.model.Gym
 import com.example.domain.model.GymFilterTag
 import com.example.ui.components.AsyncOrLocalImage
-import com.example.ui.components.HeaderActionPill
 import com.example.ui.components.UGymCard
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
@@ -85,34 +82,6 @@ fun GymsScreen(
         ),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      // Header
-      item {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column {
-            Text(
-              text = strings.gymsCitySubtitle,
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-              text = strings.gymsCatalogTitle,
-              style = MaterialTheme.typography.headlineLarge,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-          }
-          HeaderActionPill(
-            text = if (state.showGymsMap) strings.listButton else strings.mapButton,
-            icon = if (state.showGymsMap) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.Map,
-            onClick = onToggleMap,
-            modifier = Modifier.testTag("toggle_map_button"),
-          )
-        }
-      }
-
       // Search & Filter Chips
       item {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -297,6 +297,11 @@ interface UGymApiService {
     @Path("plan") planId: Int,
   ): ApiEnvelope<WorkoutPlanDto>
 
+  @POST("client/workouts/plans/{plan}/deactivate")
+  suspend fun deactivateWorkoutPlan(
+    @Path("plan") planId: Int,
+  ): ApiEnvelope<WorkoutPlanDto>
+
   @GET("client/workouts/calendar")
   suspend fun getWorkoutCalendar(
     @Query("month") month: String? = null,

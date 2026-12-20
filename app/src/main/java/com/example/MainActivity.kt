@@ -1,5 +1,7 @@
 package com.example
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -12,22 +14,48 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -37,8 +65,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.ui.components.AsyncOrLocalImage
+import com.example.ui.components.HeaderActionPill
 import com.example.ui.components.UGymBottomBar
+import com.example.ui.components.UGymCircleIconButton
+import com.example.ui.components.UGymNotificationsSheet
 import com.example.ui.components.UGymToastHost
+import com.example.ui.components.UGymTopBar
+import com.example.ui.components.initialsFor
 import com.example.ui.i18n.stringsFor
 import com.example.ui.navigation.BottomNavTab
 import com.example.ui.navigation.UGymRoutes
@@ -87,6 +121,7 @@ private fun UGymAppContent(
   state: com.example.ui.viewmodel.UGymUiState,
   viewModel: UGymViewModel,
 ) {
+  val context = LocalContext.current
   val strings = stringsFor(state.language)
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
@@ -95,9 +130,19 @@ private fun UGymAppContent(
   var qrInitialTab by remember { mutableIntStateOf(0) }
   var gymDetailInitialTab by remember { mutableIntStateOf(0) }
   var visitsInitialTab by remember { mutableIntStateOf(0) }
+  var showNotificationsSheet by remember { mutableStateOf(false) }
+  var createPlanSignal by remember { mutableIntStateOf(0) }
 
-  val showBottomBar =
+  val showBars =
     currentRoute != UGymRoutes.AUTH && currentRoute != UGymRoutes.LIVE_WORKOUT
+
+  if (showNotificationsSheet) {
+    UGymNotificationsSheet(
+      title = strings.notificationsTitle,
+      notifications = state.notifications,
+      onDismiss = { showNotificationsSheet = false },
+    )
+  }
 
   val selectedTab =
     when {
@@ -113,9 +158,199 @@ private fun UGymAppContent(
   Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
       modifier = Modifier.fillMaxSize(),
-      contentWindowInsets = WindowInsets.statusBars,
+      contentWindowInsets = WindowInsets(0, 0, 0, 0),
+      topBar = {
+        if (showBars) {
+          when {
+            currentRoute == UGymRoutes.HOME -> {
+              UGymTopBar(
+                title = state.user.firstName,
+                subtitle = strings.todayDate,
+                subtitleAbove = true,
+                leading = {
+                  AsyncOrLocalImage(
+                    localRes = state.user.avatarRes,
+                    remoteUrl = state.user.avatarUrl,
+                    contentDescription = state.user.fullName,
+                    fallbackInitials = initialsFor(state.user.fullName),
+                    modifier =
+                      Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                        .clickable {
+                          navController.navigate(UGymRoutes.PROFILE) { launchSingleTop = true }
+                        }
+                        .testTag("home_avatar_button"),
+                  )
+                },
+                actions = {
+                  UGymCircleIconButton(
+                    icon = if (state.isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = if (state.isDarkTheme) "Светлая тема" else "Тёмная тема",
+                    onClick = viewModel::toggleDarkTheme,
+                    modifier = Modifier.testTag("theme_toggle_button"),
+                  )
+                  UGymCircleIconButton(
+                    icon = Icons.Outlined.Notifications,
+                    contentDescription = strings.notificationsTitle,
+                    badgeCount = state.unreadNotificationsCount,
+                    onClick = {
+                      viewModel.markNotificationsRead()
+                      showNotificationsSheet = true
+                    },
+                    modifier = Modifier.testTag("home_notifications_button"),
+                  )
+                },
+              )
+            }
+            currentRoute == UGymRoutes.GYMS -> {
+              UGymTopBar(
+                title = strings.gymsCatalogTitle,
+                subtitle = strings.gymsCitySubtitle,
+                subtitleAbove = true,
+                actions = {
+                  HeaderActionPill(
+                    text = if (state.showGymsMap) strings.listButton else strings.mapButton,
+                    icon = if (state.showGymsMap) Icons.AutoMirrored.Outlined.FormatListBulleted else Icons.Outlined.Map,
+                    onClick = viewModel::toggleGymsMapView,
+                    modifier = Modifier.testTag("toggle_map_button"),
+                  )
+                },
+              )
+            }
+            currentRoute.startsWith("gym_detail") -> {
+              val gymId = backStackEntry?.arguments?.getString("gymId") ?: "gym_titan"
+              val gym = viewModel.getGymById(gymId) ?: state.gyms.firstOrNull()
+              UGymTopBar(
+                title = gym?.name ?: strings.gymsCatalogTitle,
+                subtitle = gym?.let { "${it.branch} · ${it.address}" },
+                leading = {
+                  UGymCircleIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Назад",
+                    onClick = { navController.popBackStack() },
+                    modifier = Modifier.testTag("gym_detail_back_button"),
+                  )
+                },
+                actions = {
+                  if (gym != null && gym.phone.isNotBlank()) {
+                    UGymCircleIconButton(
+                      icon = Icons.Outlined.Call,
+                      contentDescription = "Позвонить в зал",
+                      tint = MaterialTheme.colorScheme.primary,
+                      onClick = {
+                        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${gym.phone}"))
+                        runCatching { context.startActivity(intent) }
+                      },
+                    )
+                  }
+                },
+              )
+            }
+            currentRoute == UGymRoutes.CHECK_IN -> {
+              UGymTopBar(
+                title = strings.checkInTitle,
+                subtitle = strings.checkInSubtitle,
+                subtitleAbove = true,
+                actions = {
+                  HeaderActionPill(
+                    text = strings.historyButton,
+                    icon = Icons.Outlined.History,
+                    onClick = {
+                      visitsInitialTab = 0
+                      navController.navigate(UGymRoutes.VISITS)
+                    },
+                    modifier = Modifier.testTag("qr_history_button"),
+                  )
+                },
+              )
+            }
+            currentRoute == UGymRoutes.DIARY -> {
+              UGymTopBar(
+                title = strings.diaryTitle,
+                subtitle = "Планы, подходы и посещаемость",
+                actions = {
+                  Button(
+                    onClick = { createPlanSignal++ },
+                    shape = CircleShape,
+                    colors =
+                      ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                      ),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("new_plan_button"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Filled.Add,
+                      contentDescription = null,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                      text = strings.newPlanButton,
+                      style = MaterialTheme.typography.labelMedium,
+                      modifier = Modifier.padding(start = 4.dp),
+                    )
+                  }
+                },
+              )
+            }
+            currentRoute == UGymRoutes.PROFILE -> {
+              UGymTopBar(
+                title = strings.profileTitle,
+                actions = {
+                  UGymCircleIconButton(
+                    icon = if (state.isDarkTheme) Icons.Outlined.LightMode else Icons.Outlined.DarkMode,
+                    contentDescription = if (state.isDarkTheme) "Светлая тема" else "Тёмная тема",
+                    onClick = viewModel::toggleDarkTheme,
+                    modifier = Modifier.testTag("profile_theme_toggle_button"),
+                  )
+                  UGymCircleIconButton(
+                    icon = Icons.Outlined.Notifications,
+                    contentDescription = strings.notificationsTitle,
+                    badgeCount = state.unreadNotificationsCount,
+                    onClick = {
+                      viewModel.markNotificationsRead()
+                      showNotificationsSheet = true
+                    },
+                  )
+                },
+              )
+            }
+            currentRoute == UGymRoutes.VISITS -> {
+              UGymTopBar(
+                title = strings.visitsTitle,
+                subtitle = strings.visitsMonth,
+                leading = {
+                  UGymCircleIconButton(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Назад",
+                    onClick = { navController.popBackStack() },
+                    modifier = Modifier.testTag("visits_back_button"),
+                  )
+                },
+                actions = {
+                  Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                  ) {
+                    Text(
+                      text = strings.allGymsChip,
+                      style = MaterialTheme.typography.labelSmall,
+                      color = MaterialTheme.colorScheme.onSurface,
+                      modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    )
+                  }
+                },
+              )
+            }
+          }
+        }
+      },
       bottomBar = {
-      if (showBottomBar) {
+      if (showBars) {
         UGymBottomBar(
           selectedTab = selectedTab,
           strings = strings,
@@ -124,8 +359,15 @@ private fun UGymAppContent(
               qrInitialTab = 0
             }
             if (currentRoute != tab.route) {
-              navController.navigate(tab.route) {
-                launchSingleTop = true
+              if (tab == BottomNavTab.HOME) {
+                navController.navigate(UGymRoutes.HOME) {
+                  popUpTo(0) { inclusive = true }
+                  launchSingleTop = true
+                }
+              } else {
+                navController.navigate(tab.route) {
+                  launchSingleTop = true
+                }
               }
             }
           },
@@ -143,9 +385,10 @@ private fun UGymAppContent(
         )
       },
       exitTransition = {
+        val goingHome = targetState.destination.route == UGymRoutes.HOME
         slideOutHorizontally(
           animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
-          targetOffsetX = { fullWidth -> -fullWidth / 6 },
+          targetOffsetX = { fullWidth -> if (goingHome) fullWidth / 6 else -fullWidth / 6 },
         ) + fadeOut(
           animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
           targetAlpha = 0.85f,
@@ -206,7 +449,15 @@ private fun UGymAppContent(
         )
       }
 
-      composable(UGymRoutes.HOME) {
+      composable(
+        route = UGymRoutes.HOME,
+        enterTransition = {
+          slideInHorizontally(
+            animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing),
+            initialOffsetX = { fullWidth -> -fullWidth },
+          )
+        },
+      ) {
         HomeScreen(
           state = state,
           strings = strings,
@@ -305,9 +556,12 @@ private fun UGymAppContent(
           state = state,
           strings = strings,
           contentPadding = innerPadding,
-          onCreatePlan = { title, days -> viewModel.createWorkoutPlan(title, days) },
+          openCreatePlanSignal = createPlanSignal,
+          onCreatePlan = { title, days, items -> viewModel.createWorkoutPlan(title, days, items) },
           onEditPlan = viewModel::updateWorkoutPlanDetails,
+          onCreateCustomExercise = viewModel::createCustomExercise,
           onActivatePlan = viewModel::activateWorkoutPlan,
+          onDeactivatePlan = viewModel::deactivateWorkoutPlan,
           onDeletePlan = viewModel::deleteWorkoutPlan,
           onAdjustSets = viewModel::adjustDiarySets,
           onAdjustReps = viewModel::adjustDiaryReps,

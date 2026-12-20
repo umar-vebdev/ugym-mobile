@@ -25,12 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Language
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.ButtonDefaults
@@ -58,7 +55,6 @@ import com.example.ui.components.FeedbackCategory
 import com.example.ui.components.LanguageTogglePill
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
-import com.example.ui.components.UGymCircleIconButton
 import com.example.ui.components.UGymPopupDialog
 import com.example.ui.components.WarningBadge
 import com.example.ui.components.initialsFor
@@ -235,43 +231,6 @@ fun ProfileScreen(
         ),
       verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-      // Header
-      item {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(
-            text = strings.profileTitle,
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onSurface,
-          )
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            UGymCircleIconButton(
-              icon =
-                if (state.isDarkTheme) {
-                  Icons.Outlined.LightMode
-                } else {
-                  Icons.Outlined.DarkMode
-                },
-              contentDescription = if (state.isDarkTheme) "Светлая тема" else "Тёмная тема",
-              onClick = onToggleDarkTheme,
-              modifier = Modifier.testTag("profile_theme_toggle_button"),
-            )
-            UGymCircleIconButton(
-              icon = Icons.Outlined.Notifications,
-              contentDescription = strings.notificationsTitle,
-              badgeCount = state.unreadNotificationsCount,
-              onClick = onOpenVisits,
-            )
-          }
-        }
-      }
-
       // User Identity & Edit Card
       item {
         UGymCard(modifier = Modifier.fillMaxWidth()) {

@@ -208,6 +208,7 @@ interface UGymRepository {
   ): Result<WorkoutPlanDto>
   suspend fun deleteWorkoutPlan(planId: Int): Result<Unit>
   suspend fun activateWorkoutPlan(planId: Int): Result<WorkoutPlanDto>
+  suspend fun deactivateWorkoutPlan(planId: Int): Result<WorkoutPlanDto>
   suspend fun getWorkoutCalendar(
     month: String? = null,
     fromDate: String? = null,
@@ -839,6 +840,9 @@ class DefaultUGymRepository(
 
   override suspend fun activateWorkoutPlan(planId: Int): Result<WorkoutPlanDto> =
     apiCall { it.activateWorkoutPlan(planId).data }
+
+  override suspend fun deactivateWorkoutPlan(planId: Int): Result<WorkoutPlanDto> =
+    apiCall { it.deactivateWorkoutPlan(planId).data }
 
   override suspend fun getWorkoutCalendar(
     month: String?,

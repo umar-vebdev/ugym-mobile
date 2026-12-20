@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -47,7 +46,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.DynamicQrMatrixCanvas
 import com.example.ui.components.FeedbackCategory
-import com.example.ui.components.HeaderActionPill
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
@@ -85,34 +83,6 @@ fun QrCheckInScreen(
         ),
       verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-      // Header
-      item {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column {
-            Text(
-              text = strings.checkInSubtitle,
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(
-              text = strings.checkInTitle,
-              style = MaterialTheme.typography.headlineLarge,
-              color = MaterialTheme.colorScheme.onSurface,
-            )
-          }
-          HeaderActionPill(
-            text = strings.historyButton,
-            icon = Icons.Outlined.History,
-            onClick = onOpenHistory,
-            modifier = Modifier.testTag("qr_history_button"),
-          )
-        }
-      }
-
       // Mode Switcher
       item {
         SegmentedTabBar(

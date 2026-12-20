@@ -23,9 +23,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Button
@@ -50,7 +48,6 @@ import com.example.ui.components.AsyncOrLocalImage
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
-import com.example.ui.components.UGymCircleIconButton
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.theme.UGymThemeDefaults
@@ -84,49 +81,6 @@ fun GymDetailScreen(
         ),
       verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-      // Contextual Header
-      item {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            UGymCircleIconButton(
-              icon = Icons.AutoMirrored.Filled.ArrowBack,
-              contentDescription = "Назад",
-              onClick = onBack,
-              modifier = Modifier.testTag("gym_detail_back_button"),
-            )
-            Column {
-              Text(
-                text = gym.name,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-              )
-              Text(
-                text = "${gym.branch} · ${gym.address}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
-          UGymCircleIconButton(
-            icon = Icons.Outlined.Call,
-            contentDescription = "Позвонить в зал",
-            tint = MaterialTheme.colorScheme.primary,
-            onClick = {
-              val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${gym.phone}"))
-              runCatching { context.startActivity(intent) }
-            },
-          )
-        }
-      }
-
       // Hero Photo & Amenities Card
       item {
         UGymCard(modifier = Modifier.fillMaxWidth()) {

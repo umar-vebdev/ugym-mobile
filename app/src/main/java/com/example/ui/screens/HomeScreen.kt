@@ -23,28 +23,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CardMembership
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Explore
-import androidx.compose.material.icons.outlined.LightMode
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,9 +51,7 @@ import com.example.domain.model.PassLimitType
 import com.example.ui.components.AsyncOrLocalImage
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
-import com.example.ui.components.UGymCircleIconButton
 import com.example.ui.components.WarningBadge
-import com.example.ui.components.initialsFor
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.theme.UGymThemeDefaults
@@ -70,7 +59,6 @@ import com.example.ui.viewmodel.UGymUiState
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
   state: UGymUiState,
@@ -87,56 +75,6 @@ fun HomeScreen(
   onOpenProfile: () -> Unit = {},
   onOpenGyms: () -> Unit = {},
 ) {
-  var showNotifications by remember { mutableStateOf(false) }
-
-  if (showNotifications) {
-    ModalBottomSheet(
-      onDismissRequest = { showNotifications = false },
-      containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-    ) {
-      Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-      ) {
-        Text(
-          text = strings.notificationsTitle,
-          style = MaterialTheme.typography.headlineMedium,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-        state.notifications.forEach { notification ->
-          UGymCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-              modifier = Modifier.padding(14.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Text(
-                  text = notification.title,
-                  style = MaterialTheme.typography.titleMedium,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                  text = notification.timeLabel,
-                  style = MonoTextStyles.small,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-              Text(
-                text = notification.body,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-            }
-          }
-        }
-      }
-    }
-  }
-
   Box(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     contentAlignment = Alignment.TopCenter,
@@ -150,76 +88,6 @@ fun HomeScreen(
         ),
       verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-      // Top Header
-      item {
-        Row(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Row(
-            modifier = Modifier.weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            AsyncOrLocalImage(
-              localRes = state.user.avatarRes,
-              remoteUrl = state.user.avatarUrl,
-              contentDescription = state.user.fullName,
-              fallbackInitials = initialsFor(state.user.fullName),
-              modifier =
-                Modifier
-                  .size(44.dp)
-                  .clip(CircleShape)
-                  .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                  .clickable(onClick = onOpenProfile)
-                  .testTag("home_avatar_button"),
-            )
-            Column {
-              Text(
-                text = strings.todayDate,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-              )
-              Text(
-                text = state.user.firstName,
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-              )
-            }
-          }
-
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            UGymCircleIconButton(
-              icon =
-                if (state.isDarkTheme) {
-                  Icons.Outlined.LightMode
-                } else {
-                  Icons.Outlined.DarkMode
-                },
-              contentDescription = if (state.isDarkTheme) "Светлая тема" else "Тёмная тема",
-              onClick = onToggleDarkTheme,
-              modifier = Modifier.testTag("theme_toggle_button"),
-            )
-            UGymCircleIconButton(
-              icon = Icons.Outlined.Notifications,
-              contentDescription = strings.notificationsTitle,
-              badgeCount = state.unreadNotificationsCount,
-              onClick = {
-                onMarkNotificationsRead()
-                showNotifications = true
-              },
-              modifier = Modifier.testTag("home_notifications_button"),
-            )
-          }
-        }
-      }
-
       // Active Membership Passes Carousel (bank-card style horizontal pager)
       item {
         val passes = state.passes
