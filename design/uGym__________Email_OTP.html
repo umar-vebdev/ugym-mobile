@@ -1,0 +1,303 @@
+<!DOCTYPE html><html lang="ru"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>uGym — Вход и Email OTP</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1889a93cbaf1d623===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1F6E43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D8F3E3',
+        'on-success-container': '#0B3B20',
+        'warning': '#A15C07',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FCEAD2',
+        'on-warning-container': '#4D2800',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006398',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CCE5FF',
+        'light-on-secondary-container': '#003351',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBCF',
+        'light-on-tertiary-container': '#5C1900',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FB',
+        'light-on-background': '#191C1E',
+        'light-surface': '#F8F9FB',
+        'light-surface-dim': '#D9DADC',
+        'light-surface-bright': '#F8F9FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F6',
+        'light-surface-container': '#EDEEF0',
+        'light-surface-container-high': '#E7E8EA',
+        'light-surface-container-highest': '#E1E2E4',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#2E3132',
+        'light-inverse-on-surface': '#F0F1F3',
+        'light-inverse-primary': '#B7C4FF',
+        'dark-primary': '#B7C4FF',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#93CCFF',
+        'dark-on-secondary': '#003351',
+        'dark-secondary-container': '#004B73',
+        'dark-on-secondary-container': '#E7F2FF',
+        'dark-tertiary': '#FFB59C',
+        'dark-on-tertiary': '#5C1900',
+        'dark-tertiary-container': '#A73400',
+        'dark-on-tertiary-container': '#FFEDE8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111415',
+        'dark-on-background': '#E1E2E4',
+        'dark-surface': '#111415',
+        'dark-surface-dim': '#111415',
+        'dark-surface-bright': '#37393B',
+        'dark-surface-container-lowest': '#0C0F10',
+        'dark-surface-container-low': '#191C1E',
+        'dark-surface-container': '#1D2022',
+        'dark-surface-container-high': '#282A2C',
+        'dark-surface-container-highest': '#323537',
+        'dark-on-surface': '#E1E2E4',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C4C5D7',
+        'dark-outline': '#8E90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E1E2E4',
+        'dark-inverse-on-surface': '#2E3132',
+        'dark-inverse-primary': '#2151DA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'headline': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col justify-between px-page-margin py-6">
+
+    <!-- Top Brand & Language Bar -->
+    <header class="flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <span class="w-9 h-9 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">fitness_center</span>
+        </span>
+        <span class="font-headline text-headline-md text-light-on-surface" data-design-text-token="headline-md">uGym</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" class="px-2.5 py-1.5 rounded-full bg-light-surface-container-low border border-light-outline-variant font-label text-label-sm text-light-on-surface">
+          <span data-design-text-token="label-sm">RU</span>
+        </button>
+        <a href="#" class="font-label text-label-md text-light-primary hover:underline">
+          <span data-design-text-token="label-md">Гостевой каталог</span>
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Auth Card -->
+    <main class="flex-1 flex flex-col justify-center gap-5 py-6">
+      <div class="flex flex-col gap-1">
+        <h1 class="font-headline text-headline-lg text-light-on-surface leading-tight" data-design-text-token="headline-lg">Добро пожаловать</h1>
+        <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Единый вход для ваших абонементов, QR-чекина и дневника тренировок.</p>
+      </div>
+
+      <!-- Auth Mode Tabs: Вход / Регистрация / Email OTP -->
+      <div role="tablist" aria-label="Способ авторизации" class="grid grid-cols-3 gap-1 p-1 rounded-md bg-light-surface-container-low border border-light-outline-variant">
+        <button id="tab-login" role="tab" aria-selected="true" type="button" class="py-2 px-2 rounded-sm bg-light-surface-container-lowest text-light-on-surface font-label text-label-md">
+          <span data-design-text-token="label-md">Вход</span>
+        </button>
+        <button id="tab-register" role="tab" aria-selected="false" type="button" class="py-2 px-2 rounded-sm text-light-on-surface-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Регистрация</span>
+        </button>
+        <button id="tab-otp" role="tab" aria-selected="false" type="button" class="py-2 px-2 rounded-sm text-light-on-surface-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Email OTP</span>
+        </button>
+      </div>
+
+      <!-- Panel 1: Login -->
+      <section id="panel-login" role="tabpanel" class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-4 flex flex-col gap-4">
+        <div class="flex flex-col gap-1.5">
+          <label for="login-identity" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Email или телефон</label>
+          <input id="login-identity" type="text" value="rustam.saidov@mail.tj" class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-3 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-0">
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <div class="flex items-center justify-between">
+            <label for="login-pass" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Пароль</label>
+            <a href="#" class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">Забыли пароль?</a>
+          </div>
+          <input id="login-pass" type="password" value="••••••••••" class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-3 py-2.5 font-body text-body-md text-light-on-surface focus:border-light-primary focus:ring-0">
+        </div>
+
+        <button type="button" class="w-full py-3 px-4 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change ease-state-change">
+          <span data-design-text-token="label-lg">Войти в аккаунт</span>
+        </button>
+      </section>
+
+      <!-- Panel 2: Register (18+ & PDPA Consent) -->
+      <section id="panel-register" role="tabpanel" hidden class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-4 flex flex-col gap-3.5">
+        <div class="flex flex-col gap-1">
+          <label for="reg-name" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Имя и фамилия</label>
+          <input id="reg-name" type="text" placeholder="Рустам Саидов" class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface">
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="reg-email" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Email (для OTP-подтверждения)</label>
+          <input id="reg-email" type="email" placeholder="name@mail.tj" class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface">
+        </div>
+        <div class="flex flex-col gap-1">
+          <label for="reg-bday" class="font-label text-label-md text-light-on-surface" data-design-text-token="label-md">Дата рождения (18+)</label>
+          <input id="reg-bday" type="date" value="1998-05-14" class="w-full rounded-md bg-light-surface-container-low border border-light-outline-variant px-3 py-2 font-body text-body-md text-light-on-surface">
+        </div>
+        <label class="flex items-start gap-2.5 cursor-pointer">
+          <input type="checkbox" checked class="mt-0.5 rounded-sm border-light-outline-variant text-light-primary focus:ring-0">
+          <span class="font-body text-body-sm text-light-on-surface-variant text-pretty" data-design-text-token="body-sm">Я согласен на обработку персональных данных и подтверждаю возраст старше 18 лет</span>
+        </label>
+        <button type="button" class="w-full py-3 px-4 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Создать аккаунт</span>
+        </button>
+      </section>
+
+      <!-- Panel 3: Email OTP Verification -->
+      <section id="panel-otp" role="tabpanel" hidden class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-4 flex flex-col gap-4">
+        <div class="flex flex-col gap-1">
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Подтверждение email</h2>
+          <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Отправили 6-значный код на rustam.saidov@mail.tj, чтобы привязать ваши абонементы.</p>
+        </div>
+
+        <div class="grid grid-cols-6 gap-2">
+          <input type="text" maxlength="1" value="4" aria-label="Цифра 1" class="text-center py-2.5 rounded-md bg-light-surface-container-low border border-light-primary font-mono text-mono-md text-light-on-surface">
+          <input type="text" maxlength="1" value="8" aria-label="Цифра 2" class="text-center py-2.5 rounded-md bg-light-surface-container-low border border-light-primary font-mono text-mono-md text-light-on-surface">
+          <input type="text" maxlength="1" value="2" aria-label="Цифра 3" class="text-center py-2.5 rounded-md bg-light-surface-container-low border border-light-primary font-mono text-mono-md text-light-on-surface">
+          <input type="text" maxlength="1" value="9" aria-label="Цифра 4" class="text-center py-2.5 rounded-md bg-light-surface-container-low border border-light-primary font-mono text-mono-md text-light-on-surface">
+          <input type="text" maxlength="1" value="1" aria-label="Цифра 5" class="text-center py-2.5 rounded-md bg-light-surface-container-low border border-light-primary font-mono text-mono-md text-light-on-surface">
+          <input type="text" maxlength="1" value="6" aria-label="Цифра 6" class="text-center py-2.5 rounded-md bg-light-surface-container-low border border-light-primary font-mono text-mono-md text-light-on-surface">
+        </div>
+
+        <button type="button" class="w-full py-3 px-4 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg">
+          <span data-design-text-token="label-lg">Подтвердить email</span>
+        </button>
+
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">Повтор через 00:48</span>
+          <button type="button" class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">Подтвердить позже</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Footer Note -->
+    <footer class="text-center">
+      <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Оплата абонементов — на кассе зала без привязки карт</p>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var tabs = [
+        { btn: document.getElementById('tab-login'), panel: document.getElementById('panel-login') },
+        { btn: document.getElementById('tab-register'), panel: document.getElementById('panel-register') },
+        { btn: document.getElementById('tab-otp'), panel: document.getElementById('panel-otp') }
+      ];
+      tabs.forEach(function (item, idx) {
+        if (!item.btn) return;
+        item.btn.addEventListener('click', function () {
+          tabs.forEach(function (t, j) {
+            var active = idx === j;
+            t.btn.setAttribute('aria-selected', String(active));
+            t.panel.hidden = !active;
+            t.btn.className = active
+              ? 'py-2 px-2 rounded-sm bg-light-surface-container-lowest text-light-on-surface font-label text-label-md'
+              : 'py-2 px-2 rounded-sm text-light-on-surface-variant font-label text-label-md';
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

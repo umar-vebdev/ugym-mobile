@@ -1,0 +1,362 @@
+<!DOCTYPE html><html lang="ru"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>uGym — Карточка зала</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1889a93cbaf1d623===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1F6E43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D8F3E3',
+        'on-success-container': '#0B3B20',
+        'warning': '#A15C07',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FCEAD2',
+        'on-warning-container': '#4D2800',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006398',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CCE5FF',
+        'light-on-secondary-container': '#003351',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBCF',
+        'light-on-tertiary-container': '#5C1900',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FB',
+        'light-on-background': '#191C1E',
+        'light-surface': '#F8F9FB',
+        'light-surface-dim': '#D9DADC',
+        'light-surface-bright': '#F8F9FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F6',
+        'light-surface-container': '#EDEEF0',
+        'light-surface-container-high': '#E7E8EA',
+        'light-surface-container-highest': '#E1E2E4',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#2E3132',
+        'light-inverse-on-surface': '#F0F1F3',
+        'light-inverse-primary': '#B7C4FF',
+        'dark-primary': '#B7C4FF',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#93CCFF',
+        'dark-on-secondary': '#003351',
+        'dark-secondary-container': '#004B73',
+        'dark-on-secondary-container': '#E7F2FF',
+        'dark-tertiary': '#FFB59C',
+        'dark-on-tertiary': '#5C1900',
+        'dark-tertiary-container': '#A73400',
+        'dark-on-tertiary-container': '#FFEDE8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111415',
+        'dark-on-background': '#E1E2E4',
+        'dark-surface': '#111415',
+        'dark-surface-dim': '#111415',
+        'dark-surface-bright': '#37393B',
+        'dark-surface-container-lowest': '#0C0F10',
+        'dark-surface-container-low': '#191C1E',
+        'dark-surface-container': '#1D2022',
+        'dark-surface-container-high': '#282A2C',
+        'dark-surface-container-highest': '#323537',
+        'dark-on-surface': '#E1E2E4',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C4C5D7',
+        'dark-outline': '#8E90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E1E2E4',
+        'dark-inverse-on-surface': '#2E3132',
+        'dark-inverse-primary': '#2151DA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'headline': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col justify-between relative">
+
+    <!-- Contextual Detail Header -->
+    <header class="px-page-margin pt-5 pb-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" aria-label="Назад в каталог" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="min-w-0">
+          <h1 class="font-headline text-headline-md text-light-on-surface leading-tight" data-design-text-token="headline-md">Titan Fitness</h1>
+          <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Район Центр · пр. Рудаки, 42</p>
+        </div>
+      </div>
+
+      <button type="button" aria-label="Позвонить в зал" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-lowest border border-light-outline-variant text-light-primary hover:bg-light-surface-container-low transition-colors duration-state-change ease-state-change shrink-0">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">call</span>
+      </button>
+    </header>
+
+    <!-- Main Content -->
+    <main class="px-page-margin pb-24 flex-1 flex flex-col gap-5">
+
+      <!-- Gym Photo Gallery Hero -->
+      <section aria-label="Фото зала" class="rounded-lg overflow-hidden border border-light-outline-variant bg-light-surface-container-lowest">
+        <img src="https://lh3.googleusercontent.com/aida/ALJJyrCnZQ58z-NHyqkoFFrNDnH5ZeZuGMfzYeGW3clKuOP9kXhNqZJDy_AEve96Iqr2xNUJiPr36K1uLtuJMx6411IEMVHle6WdzuURtEPqO5yn84SsKeSeR-dE9rPia7WjWCaBWvFhOvQSPp7sWyApfJr5tDUfqloaF9m-wAJo460ddbenBx58_Qv42o2OdwlKnNrOhMCgH2CwlrQZutWl394HHIsoUiU7zQ1w1ZObRPkvT2_07Wb6ScgYiU1G" alt="Зал Titan Fitness — силовой и кардио зона" class="w-full h-44 object-cover" data-stitch-original-src="c81c4c988e2e42ce===../../images/gym_titan_interior.jpg">
+        <div class="p-4 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px] text-warning" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">star</span>
+              <span class="font-title text-title-md text-light-on-surface tabular-nums" data-design-text-token="title-md">4.9</span>
+              <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">(64 отзыва)</span>
+            </div>
+            <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+              <span data-design-text-token="label-sm">Открыто до 23:00</span>
+            </span>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="px-2.5 py-1 rounded-full bg-light-surface-container-low font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Сауна</span>
+            <span class="px-2.5 py-1 rounded-full bg-light-surface-container-low font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Душевые</span>
+            <span class="px-2.5 py-1 rounded-full bg-light-surface-container-low font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Парковка</span>
+            <span class="px-2.5 py-1 rounded-full bg-light-surface-container-low font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Кондиционер</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 pt-1">
+            <button type="button" class="py-2.5 px-3 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface flex items-center justify-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">directions</span>
+              <span data-design-text-token="label-md">Маршрут</span>
+            </button>
+            <button type="button" class="py-2.5 px-3 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface flex items-center justify-center gap-1.5">
+              <span class="material-symbols-outlined text-[18px] text-light-primary" aria-hidden="true">schedule</span>
+              <span data-design-text-token="label-md">06:30 – 23:00</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Segmented Switch: Tariffs / Schedule / Reviews -->
+      <div role="tablist" aria-label="Разделы зала" class="grid grid-cols-3 gap-1 p-1 rounded-md bg-light-surface-container-low border border-light-outline-variant">
+        <button id="tab-tariffs" role="tab" aria-selected="true" type="button" class="py-2 px-2 rounded-sm bg-light-surface-container-lowest text-light-on-surface font-label text-label-md">
+          <span data-design-text-token="label-md">Тарифы</span>
+        </button>
+        <button id="tab-schedule" role="tab" aria-selected="false" type="button" class="py-2 px-2 rounded-sm text-light-on-surface-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Расписание</span>
+        </button>
+        <button id="tab-reviews" role="tab" aria-selected="false" type="button" class="py-2 px-2 rounded-sm text-light-on-surface-variant font-label text-label-md">
+          <span data-design-text-token="label-md">Отзывы</span>
+        </button>
+      </div>
+
+      <!-- Panel 1: Tariffs (Offline MembershipRequest flow) -->
+      <section id="panel-tariffs" role="tabpanel" class="flex flex-col gap-3">
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-4 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Безлимит · 1 месяц</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Старт при первом визите · заморозка 7 дн</p>
+            </div>
+            <span class="font-mono text-mono-md text-light-primary tabular-nums shrink-0" data-design-text-token="mono-md">350 TJS</span>
+          </div>
+          <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Оплата наличными или терминалом на кассе зала в течение 24 часов после заявки.</p>
+          <button type="button" class="request-btn w-full py-2.5 px-4 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg transition-opacity duration-state-change ease-state-change hover:opacity-90">
+            <span data-design-text-token="label-lg">Оформить заявку</span>
+          </button>
+        </article>
+
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-4 flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Дневной · 12 визитов</h2>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Вход 07:00 – 16:00 · срок 45 дней</p>
+            </div>
+            <span class="font-mono text-mono-md text-light-primary tabular-nums shrink-0" data-design-text-token="mono-md">240 TJS</span>
+          </div>
+          <button type="button" class="request-btn w-full py-2.5 px-4 rounded-md bg-light-surface-container-low border border-light-outline-variant text-light-on-surface font-label text-label-lg hover:bg-light-surface-container transition-colors duration-state-change ease-state-change">
+            <span data-design-text-token="label-lg">Оформить заявку</span>
+          </button>
+        </article>
+      </section>
+
+      <!-- Panel 2: Public Schedule -->
+      <section id="panel-schedule" role="tabpanel" hidden class="flex flex-col gap-3">
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-4 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBMbAW3oa0H0L1Q1QPxSP2fhxCXxv1d39MS18fJvXQ8g5uf3OUCYtO4w09NZnPIxOqvWQ-wja_N30idr9CbSqW2mUexQw_YvzfEya5nHfNQ-qs6R7PpulVsv75lAwM_bKt-6Ifl4Nl2FnDjnntgFSQYzhFVtGhX4EG1LMWGd27F9FgcwWZEoyiRuHQbqWKI8ECEpEKiP1YU16z9DY0xhlD82vvjhnckt9OCQsw3DzDQFUXa-0Jm8zUH" alt="Зарина Каримова" class="w-10 h-10 rounded-full object-cover border border-light-outline-variant shrink-0" data-stitch-original-src="74261ff39ec68d06===../../images/trainer_zarina.jpg">
+            <div class="min-w-0">
+              <p class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Функциональный тренинг</p>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Сегодня, 18:30 · Зарина К. · 4 места</p>
+            </div>
+          </div>
+          <button type="button" class="px-3.5 py-2 rounded-md bg-light-primary text-light-on-primary font-label text-label-md shrink-0">
+            <span data-design-text-token="label-md">Записаться</span>
+          </button>
+        </article>
+      </section>
+
+      <!-- Panel 3: Reviews -->
+      <section id="panel-reviews" role="tabpanel" hidden class="flex flex-col gap-3">
+        <article class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-4 flex flex-col gap-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Фарход М.</span>
+            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">5.0 ★ · 14 дек</span>
+          </div>
+          <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">Чистые раздевалки, новые тренажёры Hammer Strength и быстрый вход по QR-коду.</p>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Bottom Tab Navigation (5 tabs per uGym_Mobile_TZ.md) -->
+    <nav aria-label="Основная навигация" class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-container-lowest border-t border-light-outline-variant px-2 py-2 z-20">
+      <ul class="grid grid-cols-5 items-center">
+        <li>
+          <a href="#" class="flex flex-col items-center gap-0.5 py-1 text-light-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">home</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Главная</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" aria-current="page" class="flex flex-col items-center gap-0.5 py-1 text-light-primary">
+            <span class="material-symbols-outlined text-[22px]" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">explore</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Залы</span>
+          </a>
+        </li>
+        <li class="flex justify-center">
+          <a href="#" aria-label="Чекин по QR" class="flex flex-col items-center gap-0.5 -mt-4">
+            <span class="w-12 h-12 rounded-full bg-light-primary text-light-on-primary flex items-center justify-center border-2 border-light-surface">
+              <span class="material-symbols-outlined text-[24px]" aria-hidden="true">qr_code_scanner</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface" data-design-text-token="label-sm">Чекин</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="flex flex-col items-center gap-0.5 py-1 text-light-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">fitness_center</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Дневник</span>
+          </a>
+        </li>
+        <li>
+          <a href="#" class="flex flex-col items-center gap-0.5 py-1 text-light-on-surface-variant hover:text-light-on-surface">
+            <span class="material-symbols-outlined text-[22px]" aria-hidden="true">person</span>
+            <span class="font-label text-label-sm" data-design-text-token="label-sm">Профиль</span>
+          </a>
+        </li>
+      </ul>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var tabs = [
+        { btn: document.getElementById('tab-tariffs'), panel: document.getElementById('panel-tariffs') },
+        { btn: document.getElementById('tab-schedule'), panel: document.getElementById('panel-schedule') },
+        { btn: document.getElementById('tab-reviews'), panel: document.getElementById('panel-reviews') }
+      ];
+      tabs.forEach(function (item, idx) {
+        if (!item.btn) return;
+        item.btn.addEventListener('click', function () {
+          tabs.forEach(function (t, j) {
+            var active = idx === j;
+            t.btn.setAttribute('aria-selected', String(active));
+            t.panel.hidden = !active;
+            t.btn.className = active
+              ? 'py-2 px-2 rounded-sm bg-light-surface-container-lowest text-light-on-surface font-label text-label-md'
+              : 'py-2 px-2 rounded-sm text-light-on-surface-variant font-label text-label-md';
+          });
+        });
+      });
+
+      document.querySelectorAll('.request-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          btn.className = 'w-full py-2.5 px-4 rounded-md bg-success-container text-on-success-container font-label text-label-lg';
+          btn.innerHTML = '<span data-design-text-token="label-lg">Заявка создана · 24ч на оплату</span>';
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

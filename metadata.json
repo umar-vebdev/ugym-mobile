@@ -1,0 +1,6 @@
+{
+  "name": "uGym",
+  "description": "Фитнес-клубы, абонементы, QR-чекин и дневник тренировок",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

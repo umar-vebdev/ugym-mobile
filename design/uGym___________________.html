@@ -1,0 +1,275 @@
+<!DOCTYPE html><html lang="ru"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>uGym — Живая тренировка</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="1889a93cbaf1d623===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'success': '#1F6E43',
+        'on-success': '#FFFFFF',
+        'success-container': '#D8F3E3',
+        'on-success-container': '#0B3B20',
+        'warning': '#A15C07',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FCEAD2',
+        'on-warning-container': '#4D2800',
+        'light-primary': '#0037B0',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1D4ED8',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#006398',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#CCE5FF',
+        'light-on-secondary-container': '#003351',
+        'light-tertiary': '#7F2500',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFDBCF',
+        'light-on-tertiary-container': '#5C1900',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FB',
+        'light-on-background': '#191C1E',
+        'light-surface': '#F8F9FB',
+        'light-surface-dim': '#D9DADC',
+        'light-surface-bright': '#F8F9FB',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F4F6',
+        'light-surface-container': '#EDEEF0',
+        'light-surface-container-high': '#E7E8EA',
+        'light-surface-container-highest': '#E1E2E4',
+        'light-on-surface': '#191C1E',
+        'light-surface-variant': '#E0E1F4',
+        'light-on-surface-variant': '#434655',
+        'light-outline': '#747686',
+        'light-outline-variant': '#C4C5D7',
+        'light-inverse-surface': '#2E3132',
+        'light-inverse-on-surface': '#F0F1F3',
+        'light-inverse-primary': '#B7C4FF',
+        'dark-primary': '#B7C4FF',
+        'dark-on-primary': '#002682',
+        'dark-primary-container': '#1D4ED8',
+        'dark-on-primary-container': '#FFFFFF',
+        'dark-secondary': '#93CCFF',
+        'dark-on-secondary': '#003351',
+        'dark-secondary-container': '#004B73',
+        'dark-on-secondary-container': '#E7F2FF',
+        'dark-tertiary': '#FFB59C',
+        'dark-on-tertiary': '#5C1900',
+        'dark-tertiary-container': '#A73400',
+        'dark-on-tertiary-container': '#FFEDE8',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111415',
+        'dark-on-background': '#E1E2E4',
+        'dark-surface': '#111415',
+        'dark-surface-dim': '#111415',
+        'dark-surface-bright': '#37393B',
+        'dark-surface-container-lowest': '#0C0F10',
+        'dark-surface-container-low': '#191C1E',
+        'dark-surface-container': '#1D2022',
+        'dark-surface-container-high': '#282A2C',
+        'dark-surface-container-highest': '#323537',
+        'dark-on-surface': '#E1E2E4',
+        'dark-surface-variant': '#434655',
+        'dark-on-surface-variant': '#C4C5D7',
+        'dark-outline': '#8E90A0',
+        'dark-outline-variant': '#434655',
+        'dark-inverse-surface': '#E1E2E4',
+        'dark-inverse-on-surface': '#2E3132',
+        'dark-inverse-primary': '#2151DA',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '20px',
+        'section': '24px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'headline': ['"Sofia Sans Condensed"', 'sans-serif'],
+        'title': ['"Manrope"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '100ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[390px] mx-auto bg-light-surface flex flex-col justify-between relative">
+
+    <!-- Task Flow Header (Back + Timer + Offline Sync Status) -->
+    <header class="px-page-margin pt-5 pb-3 flex items-center justify-between gap-2 border-b border-light-outline-variant bg-light-surface-container-lowest">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <button type="button" aria-label="Свернуть тренировку" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-light-surface-container-low border border-light-outline-variant text-light-on-surface shrink-0">
+          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="min-w-0">
+          <h1 class="font-headline text-headline-md text-light-on-surface leading-tight" data-design-text-token="headline-md">День А · Грудь и спина</h1>
+          <p class="font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">00:34:18 · идёт</p>
+        </div>
+      </div>
+
+      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm shrink-0">
+        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">cloud_done</span>
+        <span data-design-text-token="label-sm">Синхр.</span>
+      </span>
+    </header>
+
+    <!-- Main Workout Logging Content -->
+    <main class="px-page-margin py-5 pb-28 flex-1 flex flex-col gap-5">
+
+      <!-- Active Exercise 1 -->
+      <section aria-label="Жим штанги лёжа" class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Жим штанги лёжа</h2>
+            <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Цель: 4 × 8 · 80 кг (прошлый 1RM: 95 кг)</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-light-secondary-container text-light-on-secondary-container font-mono text-mono-sm tabular-nums" data-design-text-token="mono-sm">3 / 4</span>
+        </div>
+
+        <!-- Sets Table -->
+        <div class="flex flex-col gap-2">
+          <div class="grid grid-cols-12 items-center gap-2 px-2 py-1.5 rounded-sm bg-light-surface-container-low">
+            <span class="col-span-2 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">#1</span>
+            <span class="col-span-4 font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">75 кг</span>
+            <span class="col-span-4 font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">10 повт.</span>
+            <span class="col-span-2 flex justify-end text-success">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-12 items-center gap-2 px-2 py-1.5 rounded-sm bg-light-surface-container-low">
+            <span class="col-span-2 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">#2</span>
+            <span class="col-span-4 font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">80 кг</span>
+            <span class="col-span-4 font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">8 повт.</span>
+            <span class="col-span-2 flex justify-end text-success">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+            </span>
+          </div>
+
+          <div class="grid grid-cols-12 items-center gap-2 px-2 py-1.5 rounded-sm bg-light-surface-container-low">
+            <span class="col-span-2 font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">#3</span>
+            <span class="col-span-4 font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">80 кг</span>
+            <span class="col-span-4 font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">8 повт.</span>
+            <span class="col-span-2 flex justify-end text-success">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
+            </span>
+          </div>
+
+          <!-- New Set Input Row -->
+          <div id="new-set-row" class="grid grid-cols-12 items-center gap-2 pt-1">
+            <span class="col-span-2 font-mono text-mono-sm text-light-primary tabular-nums" data-design-text-token="mono-sm">#4</span>
+            <input type="number" value="80" aria-label="Вес в кг" class="col-span-4 rounded-md bg-light-surface-container-low border border-light-outline-variant px-2 py-1.5 font-mono text-mono-md text-light-on-surface tabular-nums">
+            <input type="number" value="8" aria-label="Повторения" class="col-span-4 rounded-md bg-light-surface-container-low border border-light-outline-variant px-2 py-1.5 font-mono text-mono-md text-light-on-surface tabular-nums">
+            <button id="log-set-btn" type="button" aria-label="Записать подход" class="col-span-2 py-1.5 rounded-md bg-light-primary text-light-on-primary flex items-center justify-center">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Active Exercise 2 -->
+      <section aria-label="Тяга верхнего блока" class="rounded-lg bg-light-surface-container-lowest border border-light-outline-variant p-4 flex items-center justify-between gap-3">
+        <div>
+          <h2 class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Тяга верхнего блока</h2>
+          <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">4 × 10 · 65 кг · 0 / 4 подходов</p>
+        </div>
+        <button type="button" class="px-3 py-1.5 rounded-md bg-light-surface-container-low border border-light-outline-variant font-label text-label-md text-light-on-surface">
+          <span data-design-text-token="label-md">Открыть</span>
+        </button>
+      </section>
+
+    </main>
+
+    <!-- Fixed Bottom Action Bar (Task Flow Footer) -->
+    <footer class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[390px] bg-light-surface-container-lowest border-t border-light-outline-variant px-page-margin py-3 z-20 flex items-center justify-between gap-3">
+      <div>
+        <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Тоннаж за сессию</p>
+        <p class="font-mono text-mono-md text-light-on-surface tabular-nums" data-design-text-token="mono-md">2 030 кг</p>
+      </div>
+      <button type="button" class="px-5 py-3 rounded-md bg-light-primary text-light-on-primary font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change ease-state-change">
+        <span data-design-text-token="label-lg">Завершить тренировку</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var btn = document.getElementById('log-set-btn');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          btn.disabled = true;
+          btn.className = 'col-span-2 py-1.5 rounded-md bg-success-container text-on-success-container flex items-center justify-center';
+          btn.innerHTML = '<span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

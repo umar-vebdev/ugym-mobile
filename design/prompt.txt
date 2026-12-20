@@ -1,0 +1,1 @@
+Напиши приложение на KMP. Бэкенд уже готов, напиши без моковых данных а я сам подключу api You can hotlink images from the html

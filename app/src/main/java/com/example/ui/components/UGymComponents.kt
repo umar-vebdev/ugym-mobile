@@ -1,0 +1,619 @@
+package com.example.ui.components
+
+import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.FitnessCenter
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.FitnessCenter
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import com.example.ui.i18n.UGymStrings
+import com.example.ui.navigation.BottomNavTab
+import com.example.ui.theme.UGymThemeDefaults
+
+@Composable
+fun UGymCard(
+  modifier: Modifier = Modifier,
+  onClick: (() -> Unit)? = null,
+  content: @Composable () -> Unit,
+) {
+  val shape = RoundedCornerShape(16.dp)
+  val clickModifier =
+    if (onClick != null) {
+      Modifier.clickable(role = Role.Button, onClick = onClick)
+    } else {
+      Modifier
+    }
+  Surface(
+    modifier = modifier.clip(shape).then(clickModifier),
+    shape = shape,
+    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    content = content,
+  )
+}
+
+@Composable
+fun StatusPill(
+  text: String,
+  containerColor: Color,
+  contentColor: Color,
+  modifier: Modifier = Modifier,
+  leadingIcon: ImageVector? = null,
+) {
+  Row(
+    modifier =
+      modifier
+        .clip(CircleShape)
+        .background(containerColor)
+        .padding(horizontal = 10.dp, vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    if (leadingIcon != null) {
+      Icon(
+        imageVector = leadingIcon,
+        contentDescription = null,
+        tint = contentColor,
+        modifier = Modifier.size(14.dp),
+      )
+    }
+    Text(
+      text = text,
+      style = MaterialTheme.typography.labelSmall,
+      color = contentColor,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+@Composable
+fun SuccessBadge(
+  text: String,
+  modifier: Modifier = Modifier,
+  leadingIcon: ImageVector? = null,
+) {
+  val ext = UGymThemeDefaults.extendedColors
+  StatusPill(
+    text = text,
+    containerColor = ext.successContainer,
+    contentColor = ext.onSuccessContainer,
+    modifier = modifier,
+    leadingIcon = leadingIcon,
+  )
+}
+
+@Composable
+fun WarningBadge(
+  text: String,
+  modifier: Modifier = Modifier,
+) {
+  val ext = UGymThemeDefaults.extendedColors
+  StatusPill(
+    text = text,
+    containerColor = ext.warningContainer,
+    contentColor = ext.onWarningContainer,
+    modifier = modifier,
+  )
+}
+
+@Composable
+fun UGymCircleIconButton(
+  icon: ImageVector,
+  contentDescription: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  tint: Color = MaterialTheme.colorScheme.onSurface,
+  containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+  badgeCount: Int = 0,
+) {
+  Box(modifier = modifier) {
+    IconButton(
+      onClick = onClick,
+      modifier = Modifier.size(48.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(containerColor)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = contentDescription,
+          tint = tint,
+          modifier = Modifier.size(20.dp),
+        )
+      }
+    }
+    if (badgeCount > 0) {
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.TopEnd)
+            .offset(x = (-2).dp, y = 2.dp)
+            .size(20.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.secondary),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = badgeCount.toString(),
+          style = com.example.ui.theme.MonoTextStyles.small,
+          color = MaterialTheme.colorScheme.onSecondary,
+        )
+      }
+    }
+  }
+}
+
+@Composable
+fun LanguageTogglePill(
+  currentCode: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Surface(
+    modifier =
+      modifier
+        .testTag("language_toggle_button")
+        .clip(CircleShape)
+        .clickable(role = Role.Button, onClick = onClick),
+    shape = CircleShape,
+    color = MaterialTheme.colorScheme.surfaceContainerLow,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+  ) {
+    Box(
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        text = currentCode,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+      )
+    }
+  }
+}
+
+@Composable
+fun HeaderActionPill(
+  text: String,
+  icon: ImageVector,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  iconTint: Color = MaterialTheme.colorScheme.primary,
+) {
+  Surface(
+    modifier =
+      modifier
+        .clip(CircleShape)
+        .clickable(role = Role.Button, onClick = onClick),
+    shape = CircleShape,
+    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      Icon(
+        imageVector = icon,
+        contentDescription = null,
+        tint = iconTint,
+        modifier = Modifier.size(16.dp),
+      )
+      Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+      )
+    }
+  }
+}
+
+@Composable
+fun SegmentedTabBar(
+  tabs: List<String>,
+  selectedIndex: Int,
+  onSelect: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+  useBorderedTrack: Boolean = true,
+) {
+  val trackColor =
+    if (useBorderedTrack) {
+      MaterialTheme.colorScheme.surfaceContainerLow
+    } else {
+      MaterialTheme.colorScheme.surfaceContainer
+    }
+  Row(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(12.dp))
+        .background(trackColor)
+        .then(
+          if (useBorderedTrack) {
+            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+          } else {
+            Modifier
+          }
+        )
+        .padding(4.dp),
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    tabs.forEachIndexed { index, title ->
+      val active = index == selectedIndex
+      Surface(
+        modifier =
+          Modifier
+            .weight(1f)
+            .clip(RoundedCornerShape(8.dp))
+            .semantics { selected = active }
+            .clickable(role = Role.Tab) { onSelect(index) },
+        shape = RoundedCornerShape(8.dp),
+        color = if (active) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
+      ) {
+        Box(
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color =
+              if (active) {
+                MaterialTheme.colorScheme.onSurface
+              } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+              },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun AsyncOrLocalImage(
+  @DrawableRes localRes: Int?,
+  remoteUrl: String?,
+  contentDescription: String,
+  modifier: Modifier = Modifier,
+  contentScale: ContentScale = ContentScale.Crop,
+) {
+  when {
+    !remoteUrl.isNullOrBlank() ->
+      AsyncImage(
+        model = remoteUrl,
+        contentDescription = contentDescription,
+        modifier = modifier,
+        contentScale = contentScale,
+        placeholder = localRes?.let { painterResource(it) },
+        error = localRes?.let { painterResource(it) },
+      )
+    localRes != null ->
+      Image(
+        painter = painterResource(localRes),
+        contentDescription = contentDescription,
+        modifier = modifier,
+        contentScale = contentScale,
+      )
+    else ->
+      Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+      )
+  }
+}
+
+@Composable
+fun UGymBottomBar(
+  selectedTab: BottomNavTab,
+  strings: UGymStrings,
+  onSelectTab: (BottomNavTab) -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val overhang = 20.dp
+  Box(
+    modifier = modifier.fillMaxWidth(),
+    contentAlignment = Alignment.BottomCenter,
+  ) {
+    // Bottom bar background & 4 side tabs (shifted down by overhang so center QR protrudes unclipped)
+    Surface(
+      modifier = Modifier.fillMaxWidth().padding(top = overhang),
+      color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
+      Column {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .windowInsetsPadding(WindowInsets.navigationBars)
+              .padding(horizontal = 4.dp, vertical = 6.dp),
+          horizontalArrangement = Arrangement.SpaceEvenly,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          BottomNavItem(
+            label = strings.navHome,
+            icon = if (selectedTab == BottomNavTab.HOME) Icons.Filled.Home else Icons.Outlined.Home,
+            selected = selectedTab == BottomNavTab.HOME,
+            onClick = { onSelectTab(BottomNavTab.HOME) },
+            testTag = "nav_home",
+          )
+          BottomNavItem(
+            label = strings.navGyms,
+            icon = if (selectedTab == BottomNavTab.GYMS) Icons.Filled.Explore else Icons.Outlined.Explore,
+            selected = selectedTab == BottomNavTab.GYMS,
+            onClick = { onSelectTab(BottomNavTab.GYMS) },
+            testTag = "nav_gyms",
+          )
+          // Reserved slot for raised center QR button
+          Box(modifier = Modifier.weight(1f).height(48.dp))
+          BottomNavItem(
+            label = strings.navDiary,
+            icon =
+              if (selectedTab == BottomNavTab.DIARY) {
+                Icons.Filled.FitnessCenter
+              } else {
+                Icons.Outlined.FitnessCenter
+              },
+            selected = selectedTab == BottomNavTab.DIARY,
+            onClick = { onSelectTab(BottomNavTab.DIARY) },
+            testTag = "nav_diary",
+          )
+          BottomNavItem(
+            label = strings.navProfile,
+            icon =
+              if (selectedTab == BottomNavTab.PROFILE) {
+                Icons.Filled.Person
+              } else {
+                Icons.Outlined.Person
+              },
+            selected = selectedTab == BottomNavTab.PROFILE,
+            onClick = { onSelectTab(BottomNavTab.PROFILE) },
+            testTag = "nav_profile",
+          )
+        }
+      }
+    }
+
+    // Raised Center QR Action protruding cleanly above the top divider line
+    val centerInteraction = remember { MutableInteractionSource() }
+    val centerPressed by centerInteraction.collectIsPressedAsState()
+    val centerScale by animateFloatAsState(if (centerPressed) 0.92f else 1f, label = "center_qr_scale")
+    Column(
+      modifier =
+        Modifier
+          .align(Alignment.BottomCenter)
+          .windowInsetsPadding(WindowInsets.navigationBars)
+          .padding(bottom = 10.dp)
+          .graphicsLayer {
+            scaleX = centerScale
+            scaleY = centerScale
+          }
+          .testTag("nav_check_in")
+          .semantics { selected = selectedTab == BottomNavTab.CHECK_IN }
+          .clickable(
+            interactionSource = centerInteraction,
+            indication = null,
+            role = Role.Tab,
+          ) { onSelectTab(BottomNavTab.CHECK_IN) },
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .size(52.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary)
+            .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector =
+            if (selectedTab == BottomNavTab.CHECK_IN) {
+              Icons.Filled.QrCodeScanner
+            } else {
+              Icons.Outlined.QrCodeScanner
+            },
+          contentDescription = strings.navCheckIn,
+          tint = MaterialTheme.colorScheme.onPrimary,
+          modifier = Modifier.size(24.dp),
+        )
+      }
+      Text(
+        text = strings.navCheckIn,
+        style = MaterialTheme.typography.labelSmall,
+        color =
+          if (selectedTab == BottomNavTab.CHECK_IN) {
+            MaterialTheme.colorScheme.primary
+          } else {
+            MaterialTheme.colorScheme.onSurface
+          },
+        maxLines = 1,
+      )
+    }
+  }
+}
+
+@Composable
+private fun RowScope.BottomNavItem(
+  label: String,
+  icon: ImageVector,
+  selected: Boolean,
+  onClick: () -> Unit,
+  testTag: String,
+) {
+  val color =
+    if (selected) {
+      MaterialTheme.colorScheme.primary
+    } else {
+      MaterialTheme.colorScheme.onSurfaceVariant
+    }
+  val interactionSource = remember { MutableInteractionSource() }
+  val pressed by interactionSource.collectIsPressedAsState()
+  val pressScale by animateFloatAsState(if (pressed) 0.92f else 1f, label = "nav_item_scale")
+
+  Column(
+    modifier =
+      Modifier
+        .weight(1f)
+        .height(48.dp)
+        .padding(horizontal = 2.dp)
+        .graphicsLayer {
+          scaleX = pressScale
+          scaleY = pressScale
+        }
+        .clip(RoundedCornerShape(14.dp))
+        .testTag(testTag)
+        .semantics { this.selected = selected }
+        .clickable(
+          interactionSource = interactionSource,
+          indication = ripple(bounded = true, color = MaterialTheme.colorScheme.primary),
+          role = Role.Tab,
+          onClick = onClick,
+        )
+        .padding(vertical = 4.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom),
+  ) {
+    Icon(
+      imageVector = icon,
+      contentDescription = label,
+      tint = color,
+      modifier = Modifier.size(22.dp),
+    )
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = color,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+/**
+ * Crisp dynamic QR matrix renderer reproducing the Stitch SVG matrix and rotating
+ * deterministic data modules each 60-second cycle seed.
+ */
+@Composable
+fun DynamicQrMatrixCanvas(
+  seed: Int,
+  modifier: Modifier = Modifier,
+  payload: String? = null,
+) {
+  val fg = MaterialTheme.colorScheme.onSurface
+  val effectiveSeed = if (!payload.isNullOrBlank()) payload.hashCode() else seed
+  Canvas(modifier = modifier) {
+    val scale = size.width / 120f
+    val strokeW = 4f * scale
+
+    fun drawFinder(x: Float, y: Float) {
+      drawRect(
+        color = fg,
+        topLeft = Offset(x * scale, y * scale),
+        size = Size(28f * scale, 28f * scale),
+        style = Stroke(width = strokeW),
+      )
+      drawRect(
+        color = fg,
+        topLeft = Offset((x + 8f) * scale, (y + 8f) * scale),
+        size = Size(12f * scale, 12f * scale),
+      )
+    }
+
+    drawFinder(8f, 8f)
+    drawFinder(84f, 8f)
+    drawFinder(8f, 84f)
+
+    // Fixed anchor structure matching Stitch SVG + rotating seed bits
+    val cell = 6f
+    for (row in 0..15) {
+      for (col in 0..15) {
+        val x = 10f + col * cell
+        val y = 10f + row * cell
+        val inTopLeft = row < 5 && col < 5
+        val inTopRight = row < 5 && col > 10
+        val inBottomLeft = row > 10 && col < 5
+        if (inTopLeft || inTopRight || inBottomLeft) continue
+
+        val hash = ((row * 31 + col * 17 + effectiveSeed * 13) xor (row * col + effectiveSeed * 7)) and 0xFF
+        if (hash % 2 == 0 || (row == 6 && col % 2 == 0) || (col == 6 && row % 2 == 0)) {
+          drawRect(
+            color = fg,
+            topLeft = Offset(x * scale, y * scale),
+            size = Size((cell - 0.5f) * scale, (cell - 0.5f) * scale),
+          )
+        }
+      }
+    }
+  }
+}
