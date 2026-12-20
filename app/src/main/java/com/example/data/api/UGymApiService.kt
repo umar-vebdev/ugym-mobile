@@ -292,6 +292,18 @@ interface UGymApiService {
     @Path("plan") planId: Int,
   ): NullableApiEnvelope<Any>
 
+  @POST("client/workouts/plans/{plan}/activate")
+  suspend fun activateWorkoutPlan(
+    @Path("plan") planId: Int,
+  ): ApiEnvelope<WorkoutPlanDto>
+
+  @GET("client/workouts/calendar")
+  suspend fun getWorkoutCalendar(
+    @Query("month") month: String? = null,
+    @Query("from_date") fromDate: String? = null,
+    @Query("to_date") toDate: String? = null,
+  ): ApiEnvelope<WorkoutCalendarDto>
+
   // -------------------------------------------------------------------------
   // Workouts: Sessions & Sets
   // -------------------------------------------------------------------------
@@ -304,6 +316,12 @@ interface UGymApiService {
   @POST("client/workouts/sessions")
   suspend fun startWorkoutSession(
     @Body body: StartWorkoutSessionRequestDto,
+    @Header("Idempotency-Key") idempotencyKey: String? = null,
+  ): ApiEnvelope<WorkoutSessionDto>
+
+  @POST("client/workouts/sessions/quick-log")
+  suspend fun quickLogWorkoutSession(
+    @Body body: QuickLogWorkoutRequestDto,
     @Header("Idempotency-Key") idempotencyKey: String? = null,
   ): ApiEnvelope<WorkoutSessionDto>
 

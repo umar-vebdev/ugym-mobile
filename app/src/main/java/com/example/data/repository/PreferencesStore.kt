@@ -17,6 +17,7 @@ class PreferencesStore(private val context: Context) {
   private val keyDarkTheme = booleanPreferencesKey("dark_theme")
   private val keyAuthToken = stringPreferencesKey("auth_token")
   private val keyDeviceToken = stringPreferencesKey("device_token")
+  private val keyAvatarUri = stringPreferencesKey("avatar_uri")
 
   val languageFlow: Flow<AppLanguage> =
     context.ugymDataStore.data.map { prefs ->
@@ -34,6 +35,9 @@ class PreferencesStore(private val context: Context) {
 
   val deviceTokenFlow: Flow<String?> =
     context.ugymDataStore.data.map { prefs -> prefs[keyDeviceToken] }
+
+  val avatarUriFlow: Flow<String?> =
+    context.ugymDataStore.data.map { prefs -> prefs[keyAvatarUri] }
 
   suspend fun setLanguage(language: AppLanguage) {
     context.ugymDataStore.edit { it[keyLanguage] = language.code }
@@ -56,6 +60,12 @@ class PreferencesStore(private val context: Context) {
   suspend fun setDeviceToken(token: String?) {
     context.ugymDataStore.edit {
       if (token == null) it.remove(keyDeviceToken) else it[keyDeviceToken] = token
+    }
+  }
+
+  suspend fun setAvatarUri(uri: String?) {
+    context.ugymDataStore.edit {
+      if (uri == null) it.remove(keyAvatarUri) else it[keyAvatarUri] = uri
     }
   }
 }

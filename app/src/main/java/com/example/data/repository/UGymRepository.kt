@@ -19,6 +19,8 @@ import com.example.data.api.LoginRequestDto
 import com.example.data.api.MembershipRequestDto
 import com.example.data.api.PlanItemInputDto
 import com.example.data.api.PublicGymReviewDto
+import com.example.data.api.QuickLogEntryDto
+import com.example.data.api.QuickLogWorkoutRequestDto
 import com.example.data.api.RegisterClientRequestDto
 import com.example.data.api.RegisterDeviceTokenRequestDto
 import com.example.data.api.RegisterUserRequestDto
@@ -33,6 +35,7 @@ import com.example.data.api.UnregisterDeviceTokenRequestDto
 import com.example.data.api.UpdateExerciseRequestDto
 import com.example.data.api.UpsertGymReviewRequestDto
 import com.example.data.api.VerifyEmailRequestDto
+import com.example.data.api.WorkoutCalendarDto
 import com.example.data.api.WorkoutPlanDto
 import com.example.data.api.WorkoutSessionDto
 import com.example.domain.model.AppNotification
@@ -190,6 +193,8 @@ interface UGymRepository {
     level: String = "beginner",
     description: String? = null,
     items: List<PlanItemInputDto> = emptyList(),
+    scheduleDays: List<String>? = null,
+    isPrimary: Boolean? = null,
   ): Result<WorkoutPlanDto>
   suspend fun getWorkoutPlanDetail(planId: Int): Result<WorkoutPlanDto>
   suspend fun updateWorkoutPlan(
@@ -198,14 +203,29 @@ interface UGymRepository {
     level: String = "beginner",
     description: String? = null,
     items: List<PlanItemInputDto> = emptyList(),
+    scheduleDays: List<String>? = null,
+    isPrimary: Boolean? = null,
   ): Result<WorkoutPlanDto>
   suspend fun deleteWorkoutPlan(planId: Int): Result<Unit>
+  suspend fun activateWorkoutPlan(planId: Int): Result<WorkoutPlanDto>
+  suspend fun getWorkoutCalendar(
+    month: String? = null,
+    fromDate: String? = null,
+    toDate: String? = null,
+  ): Result<WorkoutCalendarDto>
 
   // Workouts: Sessions & Sets
   suspend fun getWorkoutSessions(status: String? = null): Result<List<WorkoutSessionDto>>
   suspend fun startWorkoutSession(
     planId: Int? = null,
     title: String? = null,
+    idempotencyKey: String = UUID.randomUUID().toString(),
+  ): Result<WorkoutSessionDto>
+  suspend fun quickLogWorkoutSession(
+    planId: Int?,
+    title: String?,
+    entries: List<QuickLogEntryDto>,
+    notes: String? = null,
     idempotencyKey: String = UUID.randomUUID().toString(),
   ): Result<WorkoutSessionDto>
   suspend fun getWorkoutSessionDetail(sessionId: Int): Result<WorkoutSessionDto>
@@ -772,6 +792,8 @@ class DefaultUGymRepository(
     level: String,
     description: String?,
     items: List<PlanItemInputDto>,
+    scheduleDays: List<String>?,
+    isPrimary: Boolean?,
   ): Result<WorkoutPlanDto> =
     apiCall {
       it.createWorkoutPlan(
@@ -780,6 +802,8 @@ class DefaultUGymRepository(
           description = description,
           level = level,
           items = items,
+          scheduleDays = scheduleDays,
+          isPrimary = isPrimary,
         ),
       ).data
     }
@@ -793,6 +817,8 @@ class DefaultUGymRepository(
     level: String,
     description: String?,
     items: List<PlanItemInputDto>,
+    scheduleDays: List<String>?,
+    isPrimary: Boolean?,
   ): Result<WorkoutPlanDto> =
     apiCall {
       it.updateWorkoutPlan(
@@ -802,12 +828,24 @@ class DefaultUGymRepository(
           description = description,
           level = level,
           items = items,
+          scheduleDays = scheduleDays,
+          isPrimary = isPrimary,
         ),
       ).data
     }
 
   override suspend fun deleteWorkoutPlan(planId: Int): Result<Unit> =
     apiCall { it.deleteWorkoutPlan(planId) }.map { }
+
+  override suspend fun activateWorkoutPlan(planId: Int): Result<WorkoutPlanDto> =
+    apiCall { it.activateWorkoutPlan(planId).data }
+
+  override suspend fun getWorkoutCalendar(
+    month: String?,
+    fromDate: String?,
+    toDate: String?,
+  ): Result<WorkoutCalendarDto> =
+    apiCall { it.getWorkoutCalendar(month, fromDate, toDate).data }
 
   // -------------------------------------------------------------------------
   // Workouts: Sessions & Sets
@@ -824,6 +862,25 @@ class DefaultUGymRepository(
     apiCall {
       it.startWorkoutSession(
         body = StartWorkoutSessionRequestDto(planId = planId, title = title),
+        idempotencyKey = idempotencyKey,
+      ).data
+    }
+
+  override suspend fun quickLogWorkoutSession(
+    planId: Int?,
+    title: String?,
+    entries: List<QuickLogEntryDto>,
+    notes: String?,
+    idempotencyKey: String,
+  ): Result<WorkoutSessionDto> =
+    apiCall {
+      it.quickLogWorkoutSession(
+        body = QuickLogWorkoutRequestDto(
+          planId = planId,
+          title = title,
+          notes = notes,
+          entries = entries,
+        ),
         idempotencyKey = idempotencyKey,
       ).data
     }

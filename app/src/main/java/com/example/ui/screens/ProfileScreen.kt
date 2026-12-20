@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,8 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,21 +24,21 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Verified
-import androidx.compose.material.icons.outlined.CardMembership
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.EventAvailable
-import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -49,10 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.AsyncOrLocalImage
 import com.example.ui.components.FeedbackCategory
@@ -62,34 +61,139 @@ import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymCircleIconButton
 import com.example.ui.components.UGymPopupDialog
 import com.example.ui.components.WarningBadge
+import com.example.ui.components.initialsFor
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.viewmodel.UGymUiState
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProfileScreen(
   state: UGymUiState,
   strings: UGymStrings,
   contentPadding: PaddingValues,
   onToggleLanguage: () -> Unit,
+  onToggleDarkTheme: () -> Unit = {},
   onTogglePush: (Boolean) -> Unit,
-  onOpenMemberships: () -> Unit,
-  onOpenReceipts: () -> Unit,
-  onOpenBookings: () -> Unit,
   onOpenVisits: () -> Unit,
+  onUpdateProfile: (fullName: String, phone: String) -> Unit = { _, _ -> },
+  onUpdatePhoto: (Uri) -> Unit = {},
+  onRemovePhoto: () -> Unit = {},
   onLogout: () -> Unit,
   onDeleteAccount: () -> Unit,
 ) {
   var showLogoutDialog by remember { mutableStateOf(false) }
   var showDeleteDialog by remember { mutableStateOf(false) }
+  var showEditDialog by remember { mutableStateOf(false) }
+  var draftName by remember(state.user.fullName) { mutableStateOf(state.user.fullName) }
+  var draftPhone by remember(state.user.phone) { mutableStateOf(state.user.phone) }
+
+  val photoPickerLauncher =
+    rememberLauncherForActivityResult(
+      contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+      if (uri != null) {
+        onUpdatePhoto(uri)
+      }
+    }
+
+  val openPhotoPicker = {
+    photoPickerLauncher.launch(
+      PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+    )
+  }
+
+  if (showEditDialog) {
+    UGymPopupDialog(
+      title = "Редактировать профиль",
+      category = FeedbackCategory.INFO,
+      confirmText = strings.saveButton,
+      cancelText = strings.cancelButton,
+      iconOverride = Icons.Outlined.Edit,
+      onConfirm = {
+        onUpdateProfile(draftName, draftPhone)
+        showEditDialog = false
+      },
+      onDismiss = { showEditDialog = false },
+      content = {
+        Column(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            AsyncOrLocalImage(
+              localRes = state.user.avatarRes,
+              remoteUrl = state.user.avatarUrl,
+              contentDescription = state.user.fullName,
+              fallbackInitials = initialsFor(state.user.fullName),
+              modifier =
+                Modifier
+                  .size(56.dp)
+                  .clip(CircleShape)
+                  .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                  .clickable(onClick = openPhotoPicker),
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+              OutlinedButton(
+                onClick = openPhotoPicker,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.PhotoCamera,
+                  contentDescription = null,
+                  modifier = Modifier.size(16.dp),
+                )
+                Text(
+                  text = "Выбрать фото",
+                  style = MaterialTheme.typography.labelMedium,
+                  modifier = Modifier.padding(start = 6.dp),
+                )
+              }
+              if (!state.user.avatarUrl.isNullOrBlank() || state.user.avatarRes != null) {
+                TextButton(
+                  onClick = onRemovePhoto,
+                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                  colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) {
+                  Text(text = "Удалить фото", style = MaterialTheme.typography.labelSmall)
+                }
+              }
+            }
+          }
+
+          OutlinedTextField(
+            value = draftName,
+            onValueChange = { draftName = it },
+            label = { Text(strings.labelFullName) },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().testTag("edit_profile_name_input"),
+          )
+          OutlinedTextField(
+            value = draftPhone,
+            onValueChange = { draftPhone = it },
+            label = { Text("Телефон") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth().testTag("edit_profile_phone_input"),
+          )
+        }
+      },
+    )
+  }
 
   if (showLogoutDialog) {
     UGymPopupDialog(
       title = strings.logoutConfirmTitle,
       description = "Вы всегда сможете снова войти по email или номеру телефона.",
-      category = FeedbackCategory.WARNING,
-      confirmText = strings.btnLogout,
+      category = FeedbackCategory.INFO,
+      confirmText = "Выйти",
       cancelText = strings.cancelButton,
       iconOverride = Icons.AutoMirrored.Filled.Logout,
       onConfirm = {
@@ -105,7 +209,7 @@ fun ProfileScreen(
       title = strings.deleteAccountTitle,
       description = strings.deleteAccountDesc,
       category = FeedbackCategory.ERROR,
-      confirmText = strings.btnDeleteAccount,
+      confirmText = "Удалить",
       cancelText = strings.cancelButton,
       iconOverride = Icons.Outlined.DeleteOutline,
       onConfirm = {
@@ -129,7 +233,7 @@ fun ProfileScreen(
           top = contentPadding.calculateTopPadding() + 16.dp,
           bottom = contentPadding.calculateBottomPadding() + 28.dp,
         ),
-      verticalArrangement = Arrangement.spacedBy(20.dp),
+      verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
       // Header
       item {
@@ -147,49 +251,88 @@ fun ProfileScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
           ) {
-            LanguageTogglePill(
-              currentCode = state.language.code,
-              onClick = onToggleLanguage,
+            UGymCircleIconButton(
+              icon =
+                if (state.isDarkTheme) {
+                  Icons.Outlined.LightMode
+                } else {
+                  Icons.Outlined.DarkMode
+                },
+              contentDescription = if (state.isDarkTheme) "Светлая тема" else "Тёмная тема",
+              onClick = onToggleDarkTheme,
+              modifier = Modifier.testTag("profile_theme_toggle_button"),
             )
             UGymCircleIconButton(
               icon = Icons.Outlined.Notifications,
               contentDescription = strings.notificationsTitle,
+              badgeCount = state.unreadNotificationsCount,
               onClick = onOpenVisits,
             )
           }
         }
       }
 
-      // User Identity Card
+      // User Identity & Edit Card
       item {
         UGymCard(modifier = Modifier.fillMaxWidth()) {
-          Row(
+          Column(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
           ) {
-            AsyncOrLocalImage(
-              localRes = state.user.avatarRes,
-              remoteUrl = state.user.avatarUrl,
-              contentDescription = state.user.fullName,
-              modifier =
-                Modifier
-                  .size(56.dp)
-                  .clip(CircleShape)
-                  .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-            )
-            Column(
-              modifier = Modifier.weight(1f),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-              FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+              Box(
+                modifier = Modifier.size(66.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                AsyncOrLocalImage(
+                  localRes = state.user.avatarRes,
+                  remoteUrl = state.user.avatarUrl,
+                  contentDescription = state.user.fullName,
+                  fallbackInitials = initialsFor(state.user.fullName),
+                  modifier =
+                    Modifier
+                      .size(64.dp)
+                      .clip(CircleShape)
+                      .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                      .clickable(onClick = openPhotoPicker)
+                      .testTag("profile_avatar_edit_button"),
+                )
+                Box(
+                  modifier =
+                    Modifier
+                      .align(Alignment.BottomEnd)
+                      .size(24.dp)
+                      .clip(CircleShape)
+                      .background(MaterialTheme.colorScheme.primary)
+                      .border(2.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
+                      .clickable(onClick = openPhotoPicker),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Icon(
+                    imageVector = Icons.Outlined.PhotoCamera,
+                    contentDescription = "Изменить фото",
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(13.dp),
+                  )
+                }
+              }
+              Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
               ) {
                 Text(
                   text = state.user.fullName,
                   style = MaterialTheme.typography.titleLarge,
                   color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                  text = state.user.phone.ifBlank { state.user.email },
+                  style = MonoTextStyles.small,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (state.user.emailVerified) {
                   SuccessBadge(
@@ -200,83 +343,39 @@ fun ProfileScreen(
                   WarningBadge(text = strings.emailUnverified)
                 }
               }
+            }
+
+            OutlinedButton(
+              onClick = {
+                draftName = state.user.fullName
+                draftPhone = state.user.phone
+                showEditDialog = true
+              },
+              modifier = Modifier.fillMaxWidth().height(46.dp).testTag("edit_profile_button"),
+              shape = RoundedCornerShape(12.dp),
+              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+              colors =
+                ButtonDefaults.outlinedButtonColors(
+                  containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                  contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp),
+              )
               Text(
-                text = "${state.user.email} · ${state.user.phone}",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = "Редактировать",
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(start = 8.dp),
               )
             }
           }
         }
       }
 
-      // Quick Stats Summary (3 columns)
-      item {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          ProfileStatCard(
-            value = state.passes.size.toString(),
-            label = strings.statMemberships,
-            valueColor = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.weight(1f),
-          )
-          ProfileStatCard(
-            value = state.user.totalVisitsCount.toString(),
-            label = strings.statVisits,
-            valueColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-          )
-          ProfileStatCard(
-            value = state.user.totalReceiptsCount.toString(),
-            label = strings.statReceipts,
-            valueColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-          )
-        }
-      }
-
-      // Client Sections
-      item {
-        UGymCard(modifier = Modifier.fillMaxWidth()) {
-          Column {
-            ProfileMenuRow(
-              icon = Icons.Outlined.CardMembership,
-              title = strings.secMyMemberships,
-              subtitle = "Titan Fitness, Олимп Парк · активны",
-              iconContainer = MaterialTheme.colorScheme.secondaryContainer,
-              iconTint = MaterialTheme.colorScheme.onSecondaryContainer,
-              onClick = onOpenMemberships,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ProfileMenuRow(
-              icon = Icons.AutoMirrored.Outlined.ReceiptLong,
-              title = strings.secRequestsPurchases,
-              subtitle = "1 ожидает оплаты · ${state.user.totalReceiptsCount} чека",
-              onClick = onOpenReceipts,
-              testTag = "profile_receipts_row",
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ProfileMenuRow(
-              icon = Icons.Outlined.EventAvailable,
-              title = strings.secMyBookings,
-              subtitle = "Сегодня, 18:30 · Функциональный тренинг",
-              onClick = onOpenBookings,
-            )
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            ProfileMenuRow(
-              icon = Icons.Outlined.History,
-              title = strings.secVisitHistory,
-              subtitle = "Последний визит: 17 дек в 19:05",
-              onClick = onOpenVisits,
-              testTag = "profile_visits_row",
-            )
-          }
-        }
-      }
-
-      // Settings & Preferences
+      // Settings & Preferences Card
       item {
         UGymCard(modifier = Modifier.fillMaxWidth()) {
           Column {
@@ -408,91 +507,5 @@ fun ProfileScreen(
         }
       }
     }
-  }
-}
-
-@Composable
-private fun ProfileStatCard(
-  value: String,
-  label: String,
-  valueColor: Color,
-  modifier: Modifier = Modifier,
-) {
-  UGymCard(modifier = modifier) {
-    Column(
-      modifier = Modifier.padding(12.dp),
-      verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-      Text(text = value, style = MonoTextStyles.medium, color = valueColor)
-      Text(
-        text = label,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
-    }
-  }
-}
-
-@Composable
-private fun ProfileMenuRow(
-  icon: ImageVector,
-  title: String,
-  subtitle: String,
-  onClick: () -> Unit,
-  iconContainer: Color = MaterialTheme.colorScheme.surfaceContainerLow,
-  iconTint: Color = MaterialTheme.colorScheme.onSurface,
-  testTag: String? = null,
-) {
-  Row(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .padding(horizontal = 4.dp, vertical = 2.dp)
-        .clip(RoundedCornerShape(12.dp))
-        .then(if (testTag != null) Modifier.testTag(testTag) else Modifier)
-        .clickable(role = Role.Button, onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 14.dp),
-    horizontalArrangement = Arrangement.SpaceBetween,
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Row(
-      modifier = Modifier.weight(1f).padding(end = 8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-      Box(
-        modifier =
-          Modifier
-            .size(36.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(iconContainer),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(
-          imageVector = icon,
-          contentDescription = null,
-          tint = iconTint,
-          modifier = Modifier.size(20.dp),
-        )
-      }
-      Column {
-        Text(
-          text = title,
-          style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.onSurface,
-        )
-        Text(
-          text = subtitle,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
-    }
-    Icon(
-      imageVector = Icons.Filled.ChevronRight,
-      contentDescription = null,
-      tint = MaterialTheme.colorScheme.onSurfaceVariant,
-      modifier = Modifier.size(20.dp),
-    )
   }
 }

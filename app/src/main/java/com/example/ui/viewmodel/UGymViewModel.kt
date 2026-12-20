@@ -1,9 +1,15 @@
 package com.example.ui.viewmodel
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import com.example.data.api.ApiConfig
+import com.example.data.api.PlanItemInputDto
+import com.example.data.api.QuickLogEntryDto
 import com.example.data.repository.DefaultUGymRepository
 import com.example.data.repository.PreferencesStore
 import com.example.data.repository.UGymPreviewData
@@ -19,6 +25,7 @@ import com.example.domain.model.OneRmPoint
 import com.example.domain.model.ReceiptRecord
 import com.example.domain.model.UserProfile
 import com.example.domain.model.VisitRecord
+import com.example.domain.model.WorkoutCalendarState
 import com.example.domain.model.WorkoutPlan
 import com.example.domain.model.WorkoutSet
 import com.example.ui.components.AppFeedbackMessage
@@ -55,6 +62,7 @@ data class UGymUiState(
   val workoutPlan: WorkoutPlan = UGymPreviewData.workoutPlan,
   val workoutPlans: List<WorkoutPlan> = emptyList(),
   val libraryPlans: List<WorkoutPlan> = emptyList(),
+  val workoutCalendar: WorkoutCalendarState = WorkoutCalendarState(),
   val activeWorkoutSessionId: Int? = null,
   val oneRmHistory: List<OneRmPoint> = UGymPreviewData.oneRmHistory,
   // QR Check-in state
@@ -106,6 +114,7 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
   private val prefs = PreferencesStore(application)
   private var currentToken: String? = null
   private var currentDeviceToken: String? = null
+  private var savedAvatarUri: String? = null
   private val repository =
     DefaultUGymRepository(
       tokenProvider = { currentToken },
@@ -124,6 +133,7 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
       val push = prefs.pushEnabledFlow.first()
       val dark = prefs.darkThemeFlow.first()
       val savedToken = prefs.authTokenFlow.first()
+      savedAvatarUri = prefs.avatarUriFlow.first()
       currentDeviceToken = prefs.deviceTokenFlow.first()
       currentToken = savedToken
       val hasToken = !savedToken.isNullOrBlank()
@@ -132,6 +142,12 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
           language = lang,
           pushEnabled = push,
           isDarkTheme = dark,
+          user =
+            if (!savedAvatarUri.isNullOrBlank()) {
+              it.user.copy(avatarUrl = savedAvatarUri, avatarRes = null)
+            } else {
+              it.user
+            },
           isAuthenticated = if (isLiveApiConnected) hasToken else true,
           activeFilters = if (isLiveApiConnected) emptySet() else it.activeFilters,
         )
@@ -249,6 +265,7 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
       val workoutPlanDef = async { runCatching { repository.getWorkoutPlan() }.getOrNull() }
       val clientPlansDef = async { repository.getWorkoutPlans().getOrNull() }
       val libraryPlansDef = async { repository.getWorkoutLibrary().getOrNull() }
+      val calendarDef = async { repository.getWorkoutCalendar().getOrNull() }
       val oneRmDef = async { runCatching { repository.getOneRmHistory() }.getOrNull() }
       val qrDef = async { repository.getClientQr().getOrNull() }
 
@@ -263,13 +280,23 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
       val workoutPlan = workoutPlanDef.await()
       val clientPlans = clientPlansDef.await()?.map { it.toDomain() }
       val libraryPlans = libraryPlansDef.await()?.map { it.toDomain() }
+      val calendar = calendarDef.await()?.toDomain()
       val oneRm = oneRmDef.await()
       val qr = qrDef.await()
 
       _uiState.update { state ->
+        val resolvedUser =
+          (profile ?: state.user).let { u ->
+            if (!savedAvatarUri.isNullOrBlank() && u.avatarUrl.isNullOrBlank()) {
+              u.copy(avatarUrl = savedAvatarUri, avatarRes = null)
+            } else {
+              u
+            }
+          }
+        val activeFromPlans = clientPlans?.firstOrNull { it.isPrimary } ?: clientPlans?.firstOrNull()
         state.copy(
           isLoading = false,
-          user = profile ?: state.user,
+          user = resolvedUser,
           passes = passes ?: state.passes,
           pendingRequest = if (isLiveApiConnected) pending else state.pendingRequest,
           clientBookings = bookings ?: state.clientBookings,
@@ -277,10 +304,11 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
           visits = visits ?: state.visits,
           receipts = receipts ?: state.receipts,
           notifications = notifications ?: state.notifications,
-          workoutPlan = workoutPlan ?: state.workoutPlan,
-          expandedExerciseId = workoutPlan?.exercises?.firstOrNull()?.id ?: state.expandedExerciseId,
+          workoutPlan = activeFromPlans ?: workoutPlan ?: state.workoutPlan,
+          expandedExerciseId = (activeFromPlans ?: workoutPlan)?.exercises?.firstOrNull()?.id ?: state.expandedExerciseId,
           workoutPlans = clientPlans ?: state.workoutPlans,
           libraryPlans = libraryPlans ?: state.libraryPlans,
+          workoutCalendar = calendar ?: state.workoutCalendar,
           oneRmHistory = oneRm ?: state.oneRmHistory,
           qrToken = qr?.token ?: state.qrToken,
           qrSecondsLeft = qr?.ttlSeconds ?: state.qrSecondsLeft,
@@ -373,6 +401,86 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     val next = !_uiState.value.isDarkTheme
     _uiState.update { it.copy(isDarkTheme = next) }
     viewModelScope.launch { prefs.setDarkTheme(next) }
+  }
+
+  fun updateProfile(fullName: String, phone: String) {
+    val cleanName = fullName.trim()
+    val cleanPhone = phone.trim()
+    if (cleanName.isEmpty()) return
+    _uiState.update { state ->
+      state.copy(
+        user =
+          state.user.copy(
+            fullName = cleanName,
+            firstName = cleanName.substringBefore(" "),
+            phone = cleanPhone.ifEmpty { state.user.phone },
+          ),
+        feedback =
+          AppFeedbackMessage(
+            title = "Профиль обновлён",
+            message = "Изменения сохранены",
+            category = FeedbackCategory.SUCCESS,
+          ),
+      )
+    }
+  }
+
+  fun updateProfilePhoto(sourceUri: Uri) {
+    viewModelScope.launch {
+      val app = getApplication<Application>()
+      val savedUri =
+        withContext(Dispatchers.IO) {
+          runCatching {
+            val dir = File(app.filesDir, "avatars").apply { mkdirs() }
+            dir.listFiles()?.forEach { it.delete() }
+            val outFile = File(dir, "avatar_${System.currentTimeMillis()}.jpg")
+            app.contentResolver.openInputStream(sourceUri)?.use { input ->
+              outFile.outputStream().use { output -> input.copyTo(output) }
+            } ?: return@runCatching null
+            Uri.fromFile(outFile).toString()
+          }.getOrNull()
+        }
+
+      if (savedUri != null) {
+        savedAvatarUri = savedUri
+        prefs.setAvatarUri(savedUri)
+        _uiState.update { state ->
+          state.copy(
+            user = state.user.copy(avatarUrl = savedUri, avatarRes = null),
+            feedback =
+              AppFeedbackMessage(
+                title = "Фото обновлено",
+                message = "Новый аватар сохранён в профиле",
+                category = FeedbackCategory.SUCCESS,
+              ),
+          )
+        }
+      } else {
+        showFeedback("Не удалось загрузить выбранное фото", FeedbackCategory.ERROR)
+      }
+    }
+  }
+
+  fun removeProfilePhoto() {
+    viewModelScope.launch {
+      val app = getApplication<Application>()
+      withContext(Dispatchers.IO) {
+        File(app.filesDir, "avatars").listFiles()?.forEach { it.delete() }
+      }
+      savedAvatarUri = null
+      prefs.setAvatarUri(null)
+      _uiState.update { state ->
+        state.copy(
+          user = state.user.copy(avatarUrl = null, avatarRes = null),
+          feedback =
+            AppFeedbackMessage(
+              title = "Фото удалено",
+              message = "Отображаются инициалы профиля",
+              category = FeedbackCategory.INFO,
+            ),
+        )
+      }
+    }
   }
 
   fun setPushEnabled(enabled: Boolean) {
@@ -653,32 +761,236 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
   // Workouts (Plans, Library, Sessions, Sets)
   // -------------------------------------------------------------------------
 
-  fun createWorkoutPlan(name: String, level: String = "beginner") {
+  fun createWorkoutPlan(
+    name: String,
+    scheduleDays: List<String> = listOf("Пн", "Ср", "Пт"),
+    level: String = "beginner",
+  ) {
     val clean = name.trim()
     if (clean.isEmpty()) return
     viewModelScope.launch {
       if (isLiveApiConnected && !currentToken.isNullOrBlank()) {
-        repository.createWorkoutPlan(title = clean, level = level)
+        repository.createWorkoutPlan(
+          title = clean,
+          level = level,
+          scheduleDays = scheduleDays,
+          isPrimary = _uiState.value.workoutPlans.isEmpty(),
+        ).onSuccess { dto ->
+          val mapped = dto.toDomain()
+          _uiState.update { state ->
+            val updatedList = listOf(mapped) + state.workoutPlans
+            state.copy(
+              workoutPlan = if (mapped.isPrimary || state.workoutPlans.isEmpty()) mapped else state.workoutPlan,
+              workoutPlans = updatedList,
+              feedback = AppFeedbackMessage(message = "План создан: $clean", title = "Дневник", category = FeedbackCategory.SUCCESS),
+              snackbarMessage = "План создан: $clean",
+            )
+          }
+        }.onFailure { err ->
+          showFeedback(err.message ?: "Не удалось создать план", FeedbackCategory.ERROR)
+        }
+      } else {
+        _uiState.update { state ->
+          state.copy(
+            workoutPlan = state.workoutPlan.copy(planHeader = clean, scheduleDays = scheduleDays),
+            feedback = AppFeedbackMessage(message = "План обновлён: $clean", title = "Дневник", category = FeedbackCategory.SUCCESS),
+            snackbarMessage = "План обновлён: $clean",
+          )
+        }
+      }
+    }
+  }
+
+  fun updateWorkoutPlanDetails(
+    plan: WorkoutPlan,
+    newTitle: String,
+    newScheduleDays: List<String>,
+  ) {
+    val clean = newTitle.trim()
+    if (clean.isEmpty()) return
+    val backendId = plan.backendPlanId
+    viewModelScope.launch {
+      if (isLiveApiConnected && !currentToken.isNullOrBlank() && backendId != null) {
+        val itemsInput =
+          plan.exercises.mapIndexedNotNull { idx, ex ->
+            val exId = ex.backendExerciseId ?: return@mapIndexedNotNull null
+            PlanItemInputDto(
+              exerciseId = exId,
+              sortOrder = idx,
+              targetSets = ex.targetSets.coerceIn(1, 20),
+              targetReps = ex.defaultReps.coerceIn(1, 200),
+              targetWeightGrams = ex.defaultWeightKg * 1000,
+            )
+          }
+        repository.updateWorkoutPlan(
+          planId = backendId,
+          title = clean,
+          level = plan.level,
+          description = plan.description,
+          items = itemsInput,
+          scheduleDays = newScheduleDays,
+          isPrimary = plan.isPrimary,
+        ).onSuccess { dto ->
+          val mapped = dto.toDomain()
+          _uiState.update { state ->
+            state.copy(
+              workoutPlan = if (state.workoutPlan.id == plan.id) mapped else state.workoutPlan,
+              workoutPlans = state.workoutPlans.map { if (it.id == plan.id) mapped else it },
+              feedback = AppFeedbackMessage(message = "План обновлён", title = "Дневник", category = FeedbackCategory.SUCCESS),
+            )
+          }
+        }.onFailure { err ->
+          showFeedback(err.message ?: "Не удалось обновить план", FeedbackCategory.ERROR)
+        }
+      } else {
+        _uiState.update { state ->
+          val updated = plan.copy(planHeader = clean, sessionTitle = clean, scheduleDays = newScheduleDays)
+          state.copy(
+            workoutPlan = if (state.workoutPlan.id == plan.id) updated else state.workoutPlan,
+            workoutPlans = state.workoutPlans.map { if (it.id == plan.id) updated else it },
+            feedback = AppFeedbackMessage(message = "План обновлён", title = "Дневник", category = FeedbackCategory.SUCCESS),
+          )
+        }
+      }
+    }
+  }
+
+  fun activateWorkoutPlan(plan: WorkoutPlan) {
+    val backendId = plan.backendPlanId
+    viewModelScope.launch {
+      if (isLiveApiConnected && !currentToken.isNullOrBlank() && backendId != null) {
+        repository.activateWorkoutPlan(backendId)
           .onSuccess { dto ->
-            val mapped = dto.toDomain()
+            val activated = dto.toDomain()
             _uiState.update { state ->
+              val updatedList =
+                state.workoutPlans.map { p ->
+                  if (p.backendPlanId == backendId) activated else p.copy(isPrimary = false)
+                }
               state.copy(
-                workoutPlan = mapped,
-                workoutPlans = listOf(mapped) + state.workoutPlans,
-                feedback = AppFeedbackMessage(message = "План создан: $clean", title = "Дневник", category = FeedbackCategory.SUCCESS),
-                snackbarMessage = "План создан: $clean",
+                workoutPlan = activated,
+                workoutPlans = updatedList,
+                feedback = AppFeedbackMessage(message = "Активный план: ${activated.planHeader}", title = "Дневник", category = FeedbackCategory.INFO),
               )
             }
           }
           .onFailure { err ->
-            showFeedback(err.message ?: "Не удалось создать план", FeedbackCategory.ERROR)
+            showFeedback(err.message ?: "Не удалось переключить план", FeedbackCategory.ERROR)
           }
       } else {
         _uiState.update { state ->
+          val updatedList = state.workoutPlans.map { it.copy(isPrimary = it.id == plan.id) }
           state.copy(
-            workoutPlan = state.workoutPlan.copy(planHeader = clean),
-            feedback = AppFeedbackMessage(message = "План обновлён: $clean", title = "Дневник", category = FeedbackCategory.SUCCESS),
-            snackbarMessage = "План обновлён: $clean",
+            workoutPlan = plan.copy(isPrimary = true),
+            workoutPlans = updatedList,
+          )
+        }
+      }
+    }
+  }
+
+  fun adjustDiarySets(exerciseId: String, delta: Int) {
+    _uiState.update { state ->
+      val updatedExercises =
+        state.workoutPlan.exercises.map { ex ->
+          if (ex.id == exerciseId) {
+            ex.copy(todaySets = (ex.todaySets + delta).coerceIn(0, 20))
+          } else {
+            ex
+          }
+        }
+      val updatedActive = state.workoutPlan.copy(exercises = updatedExercises)
+      state.copy(
+        workoutPlan = updatedActive,
+        workoutPlans = state.workoutPlans.map { if (it.id == updatedActive.id) updatedActive else it },
+      )
+    }
+  }
+
+  fun adjustDiaryReps(exerciseId: String, delta: Int) {
+    _uiState.update { state ->
+      val updatedExercises =
+        state.workoutPlan.exercises.map { ex ->
+          if (ex.id == exerciseId) {
+            ex.copy(todayReps = (ex.todayReps + delta).coerceIn(1, 200))
+          } else {
+            ex
+          }
+        }
+      val updatedActive = state.workoutPlan.copy(exercises = updatedExercises)
+      state.copy(
+        workoutPlan = updatedActive,
+        workoutPlans = state.workoutPlans.map { if (it.id == updatedActive.id) updatedActive else it },
+      )
+    }
+  }
+
+  fun saveDiaryTodayWorkout() {
+    val activePlan = _uiState.value.workoutPlan
+    val loggedExercises = activePlan.exercises.filter { it.todaySets > 0 }
+    if (loggedExercises.isEmpty()) {
+      showFeedback("Отметьте хотя бы один подход", FeedbackCategory.WARNING, title = "Дневник")
+      return
+    }
+    val totalSets = loggedExercises.sumOf { it.todaySets }
+
+    viewModelScope.launch {
+      if (isLiveApiConnected && !currentToken.isNullOrBlank()) {
+        val entries =
+          loggedExercises.mapNotNull { ex ->
+            val exId = ex.backendExerciseId ?: return@mapNotNull null
+            QuickLogEntryDto(
+              exerciseId = exId,
+              sets = ex.todaySets,
+              reps = ex.todayReps.coerceAtLeast(1),
+              weightGrams = ex.defaultWeightKg * 1000,
+            )
+          }
+        if (entries.isEmpty()) {
+          showFeedback("В плане нет упражнений с ID бэкенда", FeedbackCategory.WARNING)
+          return@launch
+        }
+        repository.quickLogWorkoutSession(
+          planId = activePlan.backendPlanId,
+          title = activePlan.planHeader,
+          entries = entries,
+        ).onSuccess {
+          val resetPlan = activePlan.copy(
+            exercises = activePlan.exercises.map { it.copy(todaySets = 0) },
+          )
+          val updatedCalendar = repository.getWorkoutCalendar().getOrNull()?.toDomain()
+          _uiState.update { state ->
+            state.copy(
+              workoutPlan = resetPlan,
+              workoutPlans = state.workoutPlans.map { if (it.id == resetPlan.id) resetPlan else it },
+              workoutCalendar = updatedCalendar ?: state.workoutCalendar,
+              feedback =
+                AppFeedbackMessage(
+                  title = "Тренировка сохранена",
+                  message = "${activePlan.planHeader} · $totalSets подх. записано в дневник",
+                  category = FeedbackCategory.SUCCESS,
+                ),
+            )
+          }
+        }.onFailure { err ->
+          showFeedback(err.message ?: "Не удалось сохранить тренировку", FeedbackCategory.ERROR)
+        }
+      } else {
+        val resetPlan = activePlan.copy(
+          exercises = activePlan.exercises.map { it.copy(todaySets = 0) },
+        )
+        _uiState.update { state ->
+          state.copy(
+            workoutPlan = resetPlan,
+            workoutCalendar = state.workoutCalendar.copy(
+              completedDaysCount = state.workoutCalendar.completedDaysCount + 1,
+            ),
+            feedback =
+              AppFeedbackMessage(
+                title = "Тренировка сохранена",
+                message = "${activePlan.planHeader} · $totalSets подх.",
+                category = FeedbackCategory.SUCCESS,
+              ),
           )
         }
       }
@@ -705,15 +1017,39 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun refreshWorkoutCalendar(
+    month: String? = null,
+    fromDate: String? = null,
+    toDate: String? = null,
+  ) {
+    if (!isLiveApiConnected || currentToken.isNullOrBlank()) return
+    viewModelScope.launch {
+      repository.getWorkoutCalendar(month = month, fromDate = fromDate, toDate = toDate)
+        .onSuccess { dto ->
+          _uiState.update { it.copy(workoutCalendar = dto.toDomain()) }
+        }
+        .onFailure { err ->
+          showFeedback(err.message ?: "Не удалось загрузить календарь", FeedbackCategory.ERROR)
+        }
+    }
+  }
+
   fun deleteWorkoutPlan(planId: Int) {
     viewModelScope.launch {
       repository.deleteWorkoutPlan(planId)
         .onSuccess {
           _uiState.update { state ->
             val remaining = state.workoutPlans.filterNot { it.backendPlanId == planId }
+            val nextActive =
+              if (state.workoutPlan.backendPlanId == planId) {
+                remaining.firstOrNull() ?: state.workoutPlan
+              } else {
+                state.workoutPlan
+              }
             state.copy(
+              workoutPlan = nextActive,
               workoutPlans = remaining,
-              feedback = AppFeedbackMessage(message = "План архивирован", title = "Дневник", category = FeedbackCategory.WARNING),
+              feedback = AppFeedbackMessage(message = "План удалён", title = "Дневник", category = FeedbackCategory.WARNING),
               snackbarMessage = "План архивирован",
             )
           }

@@ -516,6 +516,8 @@ data class WorkoutPlanDto(
   val level: String,
   @Json(name = "is_published") val isPublished: Boolean = false,
   @Json(name = "is_active") val isActive: Boolean = true,
+  @Json(name = "schedule_days") val scheduleDays: List<String> = emptyList(),
+  @Json(name = "is_primary") val isPrimary: Boolean = false,
   val items: List<WorkoutPlanItemDto> = emptyList(),
 )
 
@@ -525,6 +527,51 @@ data class SaveClientPlanRequestDto(
   val description: String? = null,
   val level: String = "beginner",
   val items: List<PlanItemInputDto> = emptyList(),
+  @Json(name = "schedule_days") val scheduleDays: List<String>? = null,
+  @Json(name = "is_primary") val isPrimary: Boolean? = null,
+)
+
+@JsonClass(generateAdapter = true)
+data class QuickLogEntryDto(
+  @Json(name = "exercise_id") val exerciseId: Int,
+  val sets: Int,
+  val reps: Int,
+  @Json(name = "weight_grams") val weightGrams: Int = 0,
+)
+
+@JsonClass(generateAdapter = true)
+data class QuickLogWorkoutRequestDto(
+  @Json(name = "plan_id") val planId: Int? = null,
+  val title: String? = null,
+  val notes: String? = null,
+  val entries: List<QuickLogEntryDto>,
+)
+
+@JsonClass(generateAdapter = true)
+data class WorkoutCalendarDayDto(
+  val date: String,
+  @Json(name = "sessions_count") val sessionsCount: Int = 0,
+  @Json(name = "total_sets") val totalSets: Int = 0,
+  @Json(name = "visits_count") val visitsCount: Int = 0,
+)
+
+@JsonClass(generateAdapter = true)
+data class WorkoutCalendarSessionDto(
+  val id: Int,
+  @Json(name = "public_id") val publicId: String,
+  @Json(name = "plan_id") val planId: Int? = null,
+  val title: String,
+  val date: String,
+  @Json(name = "sets_count") val setsCount: Int = 0,
+  @Json(name = "volume_grams") val volumeGrams: Int = 0,
+)
+
+@JsonClass(generateAdapter = true)
+data class WorkoutCalendarDto(
+  val month: String,
+  @Json(name = "completed_days_count") val completedDaysCount: Int = 0,
+  val days: List<WorkoutCalendarDayDto> = emptyList(),
+  val sessions: List<WorkoutCalendarSessionDto> = emptyList(),
 )
 
 @JsonClass(generateAdapter = true)

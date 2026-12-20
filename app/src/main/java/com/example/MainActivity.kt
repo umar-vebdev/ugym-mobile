@@ -231,6 +231,12 @@ private fun UGymAppContent(
             visitsInitialTab = 1
             navController.navigate(UGymRoutes.VISITS)
           },
+          onOpenProfile = {
+            navController.navigate(UGymRoutes.PROFILE) { launchSingleTop = true }
+          },
+          onOpenGyms = {
+            navController.navigate(UGymRoutes.GYMS) { launchSingleTop = true }
+          },
         )
       }
 
@@ -299,11 +305,14 @@ private fun UGymAppContent(
           state = state,
           strings = strings,
           contentPadding = innerPadding,
-          onStartWorkout = {
-            viewModel.startLiveWorkout()
-            navController.navigate(UGymRoutes.LIVE_WORKOUT)
-          },
-          onCreatePlan = viewModel::createWorkoutPlan,
+          onCreatePlan = { title, days -> viewModel.createWorkoutPlan(title, days) },
+          onEditPlan = viewModel::updateWorkoutPlanDetails,
+          onActivatePlan = viewModel::activateWorkoutPlan,
+          onDeletePlan = viewModel::deleteWorkoutPlan,
+          onAdjustSets = viewModel::adjustDiarySets,
+          onAdjustReps = viewModel::adjustDiaryReps,
+          onSaveTodayWorkout = viewModel::saveDiaryTodayWorkout,
+          onLoadCalendar = viewModel::refreshWorkoutCalendar,
         )
       }
 
@@ -344,23 +353,15 @@ private fun UGymAppContent(
           strings = strings,
           contentPadding = innerPadding,
           onToggleLanguage = viewModel::toggleLanguage,
+          onToggleDarkTheme = viewModel::toggleDarkTheme,
           onTogglePush = viewModel::setPushEnabled,
-          onOpenMemberships = {
-            navController.navigate(UGymRoutes.HOME) { launchSingleTop = true }
-          },
-          onOpenReceipts = {
-            visitsInitialTab = 1
-            navController.navigate(UGymRoutes.VISITS)
-          },
-          onOpenBookings = {
-            val targetGymId = state.upcomingBooking?.gymId ?: state.gyms.firstOrNull()?.id ?: "gym_titan"
-            gymDetailInitialTab = 1
-            navController.navigate(UGymRoutes.gymDetail(targetGymId))
-          },
           onOpenVisits = {
             visitsInitialTab = 0
             navController.navigate(UGymRoutes.VISITS)
           },
+          onUpdateProfile = viewModel::updateProfile,
+          onUpdatePhoto = viewModel::updateProfilePhoto,
+          onRemovePhoto = viewModel::removeProfilePhoto,
           onLogout = {
             viewModel.logout()
             navController.navigate(UGymRoutes.AUTH) {

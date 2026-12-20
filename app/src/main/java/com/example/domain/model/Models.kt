@@ -157,6 +157,8 @@ data class WorkoutExercise(
   val muscleGroup: String = "chest",
   val description: String? = null,
   val isPlatform: Boolean = false,
+  val todaySets: Int = completedSets.size,
+  val todayReps: Int = defaultReps,
 )
 
 data class WorkoutSet(
@@ -180,6 +182,34 @@ data class WorkoutPlan(
   val level: String = "beginner",
   val description: String? = null,
   val isPlatform: Boolean = false,
+  val scheduleDays: List<String> = emptyList(),
+  val isPrimary: Boolean = false,
+) {
+  val totalTargetSets: Int get() = exercises.sumOf { it.targetSets }
+  val totalLoggedSetsToday: Int get() = exercises.sumOf { it.todaySets }
+  val scheduleDaysLabel: String get() = scheduleDays.joinToString(", ")
+}
+
+data class WorkoutCalendarDay(
+  val date: String,
+  val sessionsCount: Int,
+  val totalSets: Int,
+  val visitsCount: Int,
+)
+
+data class WorkoutCalendarSession(
+  val id: Int,
+  val title: String,
+  val date: String,
+  val setsCount: Int,
+  val volumeKg: Int,
+)
+
+data class WorkoutCalendarState(
+  val month: String = "",
+  val completedDaysCount: Int = 0,
+  val days: List<WorkoutCalendarDay> = emptyList(),
+  val sessions: List<WorkoutCalendarSession> = emptyList(),
 )
 
 data class OneRmPoint(

@@ -1,9 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -14,48 +21,93 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.outlined.CalendarMonth
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.domain.model.OneRmPoint
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import com.example.domain.model.WorkoutCalendarState
+import com.example.domain.model.WorkoutExercise
+import com.example.domain.model.WorkoutPlan
 import com.example.ui.components.FeedbackCategory
-import com.example.ui.components.HeaderActionPill
+import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymPopupDialog
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
-import com.example.ui.theme.UGymThemeDefaults
 import com.example.ui.viewmodel.UGymUiState
+import java.util.Calendar
 
+private val WEEK_DAYS = listOf("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiaryScreen(
   state: UGymUiState,
   strings: UGymStrings,
   contentPadding: PaddingValues,
-  onStartWorkout: () -> Unit,
-  onCreatePlan: (String) -> Unit,
+  onCreatePlan: (title: String, scheduleDays: List<String>) -> Unit,
+  onEditPlan: (plan: WorkoutPlan, title: String, scheduleDays: List<String>) -> Unit,
+  onActivatePlan: (WorkoutPlan) -> Unit,
+  onDeletePlan: (Int) -> Unit,
+  onAdjustSets: (exerciseId: String, delta: Int) -> Unit,
+  onAdjustReps: (exerciseId: String, delta: Int) -> Unit,
+  onSaveTodayWorkout: () -> Unit,
+  onLoadCalendar: (month: String?, fromDate: String?, toDate: String?) -> Unit = { _, _, _ -> },
 ) {
-  var showNewPlanDialog by remember { mutableStateOf(false) }
-  var planDraftName by remember { mutableStateOf(state.workoutPlan.planHeader) }
+  var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+  var isActivePlanExpanded by rememberSaveable { mutableStateOf(true) }
+  var expandedOtherPlanId by rememberSaveable { mutableStateOf<String?>(null) }
+  var showCreateDialog by remember { mutableStateOf(false) }
+  var editingPlan by remember { mutableStateOf<WorkoutPlan?>(null) }
+  var deletingPlan by remember { mutableStateOf<WorkoutPlan?>(null) }
 
-  if (showNewPlanDialog) {
+  var draftName by remember { mutableStateOf("") }
+  var draftDays by remember { mutableStateOf(listOf("Пн", "Ср", "Пт")) }
+
+  if (showCreateDialog) {
     UGymPopupDialog(
       title = strings.createPlanTitle,
       category = FeedbackCategory.INFO,
@@ -63,27 +115,70 @@ fun DiaryScreen(
       cancelText = strings.cancelButton,
       iconOverride = Icons.Filled.Add,
       onConfirm = {
-        onCreatePlan(planDraftName)
-        showNewPlanDialog = false
+        onCreatePlan(draftName, draftDays)
+        showCreateDialog = false
       },
-      onDismiss = { showNewPlanDialog = false },
+      onDismiss = { showCreateDialog = false },
       content = {
-        OutlinedTextField(
-          value = planDraftName,
-          onValueChange = { planDraftName = it },
-          label = { Text(strings.planNameLabel) },
-          singleLine = true,
-          shape = RoundedCornerShape(14.dp),
-          modifier = Modifier.fillMaxWidth().testTag("new_plan_name_input"),
+        PlanEditorFields(
+          name = draftName,
+          onNameChange = { draftName = it },
+          selectedDays = draftDays,
+          onToggleDay = { day ->
+            draftDays = if (draftDays.contains(day)) draftDays - day else WEEK_DAYS.filter { it in draftDays || it == day }
+          },
+          label = strings.planNameLabel,
         )
       },
     )
   }
 
-  val plan = state.workoutPlan
-  val latestOneRm = state.oneRmHistory.lastOrNull()?.valueKg ?: 95
-  val firstOneRm = state.oneRmHistory.firstOrNull()?.valueKg ?: 82
-  val deltaKg = (latestOneRm - firstOneRm).coerceAtLeast(0)
+  editingPlan?.let { targetPlan ->
+    UGymPopupDialog(
+      title = "Редактировать план",
+      category = FeedbackCategory.INFO,
+      confirmText = strings.saveButton,
+      cancelText = strings.cancelButton,
+      iconOverride = Icons.Outlined.Edit,
+      onConfirm = {
+        onEditPlan(targetPlan, draftName, draftDays)
+        editingPlan = null
+      },
+      onDismiss = { editingPlan = null },
+      content = {
+        PlanEditorFields(
+          name = draftName,
+          onNameChange = { draftName = it },
+          selectedDays = draftDays,
+          onToggleDay = { day ->
+            draftDays = if (draftDays.contains(day)) draftDays - day else WEEK_DAYS.filter { it in draftDays || it == day }
+          },
+          label = strings.planNameLabel,
+        )
+      },
+    )
+  }
+
+  deletingPlan?.let { targetPlan ->
+    UGymPopupDialog(
+      title = "Удалить план?",
+      description = "План «${targetPlan.planHeader}» будет перемещён в архив.",
+      category = FeedbackCategory.ERROR,
+      confirmText = "Удалить",
+      cancelText = strings.cancelButton,
+      iconOverride = Icons.Outlined.DeleteOutline,
+      onConfirm = {
+        targetPlan.backendPlanId?.let(onDeletePlan)
+        deletingPlan = null
+      },
+      onDismiss = { deletingPlan = null },
+    )
+  }
+
+  val activePlan = state.workoutPlan
+  val otherPlans =
+    state.workoutPlans.filter { it.id != activePlan.id }
+  val calendarCount = state.workoutCalendar.completedDaysCount
 
   Box(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
@@ -98,7 +193,7 @@ fun DiaryScreen(
           top = contentPadding.calculateTopPadding() + 16.dp,
           bottom = contentPadding.calculateBottomPadding() + 28.dp,
         ),
-      verticalArrangement = Arrangement.spacedBy(20.dp),
+      verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
       // Header
       item {
@@ -107,116 +202,223 @@ fun DiaryScreen(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-            Text(
-              text = "${strings.diaryPlanPrefix} ${plan.planHeader}",
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+          Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
             Text(
               text = strings.diaryTitle,
               style = MaterialTheme.typography.headlineLarge,
               color = MaterialTheme.colorScheme.onSurface,
             )
+            Text(
+              text = "Планы, подходы и посещаемость",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
           }
-          HeaderActionPill(
-            text = strings.newPlanButton,
-            icon = Icons.Filled.Add,
+
+          Button(
             onClick = {
-              planDraftName = plan.planHeader
-              showNewPlanDialog = true
+              draftName = ""
+              draftDays = listOf("Пн", "Ср", "Пт")
+              showCreateDialog = true
             },
+            shape = CircleShape,
+            colors =
+              ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
             modifier = Modifier.testTag("new_plan_button"),
-          )
+          ) {
+            Icon(
+              imageVector = Icons.Filled.Add,
+              contentDescription = null,
+              modifier = Modifier.size(16.dp),
+            )
+            Text(
+              text = strings.newPlanButton,
+              style = MaterialTheme.typography.labelMedium,
+              modifier = Modifier.padding(start = 6.dp),
+            )
+          }
         }
       }
 
-      // Today's Workout Card
+      // Segmented Tabs: Мои планы | Календарь · N
       item {
-        UGymCard(modifier = Modifier.fillMaxWidth()) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.Top,
-            ) {
-              Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                  text = strings.nextByPlan,
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                  text = plan.sessionTitle,
-                  style = MaterialTheme.typography.headlineMedium,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                  text = plan.durationEstimate,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-              }
-              Text(
-                text = plan.dateLabel,
-                style = MonoTextStyles.small,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+        SegmentedTabBar(
+          tabs = listOf("Мои планы", "Календарь · $calendarCount"),
+          selectedIndex = selectedTab,
+          onSelect = { selectedTab = it },
+          useBorderedTrack = true,
+        )
+      }
+
+      item {
+        AnimatedContent(targetState = selectedTab, label = "diary_tab_switch") { tab ->
+          if (tab == 0) {
+            Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+              // Active Plan Card
+              ActiveWorkoutPlanCard(
+                plan = activePlan,
+                expanded = isActivePlanExpanded,
+                onToggleExpand = { isActivePlanExpanded = !isActivePlanExpanded },
+                onEdit = {
+                  draftName = activePlan.planHeader
+                  draftDays = activePlan.scheduleDays.ifEmpty { listOf("Пн", "Ср", "Пт") }
+                  editingPlan = activePlan
+                },
+                onAdjustSets = onAdjustSets,
+                onAdjustReps = onAdjustReps,
+                onSaveTodayWorkout = onSaveTodayWorkout,
               )
-            }
 
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+              // Other Plans Section
+              if (otherPlans.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    Text(
+                      text = "Другие планы",
+                      style = MaterialTheme.typography.titleMedium,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                      text = formatPlansCount(otherPlans.size),
+                      style = MonoTextStyles.small,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
 
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-              plan.exercises.forEach { ex ->
-                Row(
-                  modifier = Modifier.fillMaxWidth(),
-                  horizontalArrangement = Arrangement.SpaceBetween,
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  Text(
-                    text = ex.name,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                  )
-                  Text(
-                    text = ex.targetSummary,
-                    style = MonoTextStyles.small,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
+                  otherPlans.forEach { other ->
+                    val isExpanded = expandedOtherPlanId == other.id
+                    OtherPlanCard(
+                      plan = other,
+                      expanded = isExpanded,
+                      onToggleExpand = {
+                        expandedOtherPlanId = if (isExpanded) null else other.id
+                      },
+                      onActivate = {
+                        expandedOtherPlanId = null
+                        isActivePlanExpanded = true
+                        onActivatePlan(other)
+                      },
+                      onEdit = {
+                        draftName = other.planHeader
+                        draftDays = other.scheduleDays
+                        editingPlan = other
+                      },
+                      onDelete = { deletingPlan = other },
+                    )
+                  }
                 }
               }
             }
-
-            Button(
-              onClick = onStartWorkout,
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .padding(top = 4.dp)
-                  .height(50.dp)
-                  .testTag("start_workout_button"),
-              shape = RoundedCornerShape(12.dp),
-            ) {
-              Icon(
-                imageVector = Icons.Filled.PlayArrow,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-              )
-              Text(
-                text = strings.startWorkoutBtn,
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(start = 6.dp),
-              )
-            }
+          } else {
+            WorkoutCalendarSection(
+              calendar = state.workoutCalendar,
+              onLoadCalendar = onLoadCalendar,
+            )
           }
         }
       }
+    }
+  }
+}
 
-      // 1RM Progress Summary Card with 6-Bar Chart
-      item {
+@Composable
+private fun ActiveWorkoutPlanCard(
+  plan: WorkoutPlan,
+  expanded: Boolean,
+  onToggleExpand: () -> Unit,
+  onEdit: () -> Unit,
+  onAdjustSets: (exerciseId: String, delta: Int) -> Unit,
+  onAdjustReps: (exerciseId: String, delta: Int) -> Unit,
+  onSaveTodayWorkout: () -> Unit,
+  onLoadCalendar: (month: String?, fromDate: String?, toDate: String?) -> Unit = { _, _, _ -> },
+) {
+  val totalTarget = plan.totalTargetSets.coerceAtLeast(1)
+  val totalLogged = plan.totalLoggedSetsToday
+  val progress = (totalLogged.toFloat() / totalTarget.toFloat()).coerceIn(0f, 1f)
+
+  UGymCard(modifier = Modifier.fillMaxWidth()) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+      // Tappable header section (toggles expand/collapse)
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onToggleExpand),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        // Badge + Schedule days + Edit + Chevron
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.weight(1f),
+          ) {
+            Box(
+              modifier =
+                Modifier
+                  .clip(RoundedCornerShape(10.dp))
+                  .background(MaterialTheme.colorScheme.secondaryContainer)
+                  .padding(horizontal = 10.dp, vertical = 4.dp),
+            ) {
+              Text(
+                text = "Активный план",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+              )
+            }
+            if (plan.scheduleDays.isNotEmpty()) {
+              Text(
+                text = plan.scheduleDaysLabel,
+                style = MonoTextStyles.small,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+
+          Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+              Icon(
+                imageVector = Icons.Outlined.Edit,
+                contentDescription = "Редактировать план",
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(18.dp),
+              )
+            }
+            Icon(
+              imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+              contentDescription = if (expanded) "Свернуть" else "Развернуть",
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(22.dp),
+            )
+          }
+        }
+
+        // Plan title
+        Text(
+          text = plan.planHeader,
+          style = MaterialTheme.typography.headlineMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+
+        // Daily Sets Progress Bar
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -224,52 +426,493 @@ fun DiaryScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = strings.oneRmTitle,
-              style = MaterialTheme.typography.titleMedium,
-              color = MaterialTheme.colorScheme.onSurface,
+              text = "Отметка подходов сегодня",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-              text = "+$deltaKg ${strings.kgUnit} за месяц",
-              style = MaterialTheme.typography.labelSmall,
-              color = UGymThemeDefaults.extendedColors.success,
+              text = "$totalLogged / ${plan.totalTargetSets} подх.",
+              style = MonoTextStyles.small,
+              color = MaterialTheme.colorScheme.primary,
             )
           }
+          Box(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surfaceContainer),
+          ) {
+            Box(
+              modifier =
+                Modifier
+                  .fillMaxHeight()
+                  .fillMaxWidth(progress)
+                  .clip(CircleShape)
+                  .background(MaterialTheme.colorScheme.primary),
+            )
+          }
+        }
+      }
 
-          UGymCard(modifier = Modifier.fillMaxWidth()) {
-            Column(
-              modifier = Modifier.padding(16.dp),
-              verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
+      AnimatedVisibility(visible = expanded) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+          // Exercises with Sets & Reps Steppers
+          if (plan.exercises.isEmpty()) {
+            Text(
+              text = "Добавьте упражнения в план или выберите готовый план",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(vertical = 8.dp),
+            )
+          } else {
+            plan.exercises.forEachIndexed { idx, exercise ->
+              if (idx > 0) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+              }
+              DiaryExerciseStepperBlock(
+                exercise = exercise,
+                onAdjustSets = { delta -> onAdjustSets(exercise.id, delta) },
+                onAdjustReps = { delta -> onAdjustReps(exercise.id, delta) },
+              )
+            }
+          }
+
+          // Complete & Save Button
+          Button(
+            onClick = onSaveTodayWorkout,
+            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("save_diary_workout_button"),
+            shape = RoundedCornerShape(12.dp),
+            colors =
+              ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.CheckCircle,
+              contentDescription = null,
+              modifier = Modifier.size(18.dp),
+            )
+            Text(
+              text = "Завершить и сохранить в дневник",
+              style = MaterialTheme.typography.labelLarge,
+              modifier = Modifier.padding(start = 8.dp),
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun DiaryExerciseStepperBlock(
+  exercise: WorkoutExercise,
+  onAdjustSets: (Int) -> Unit,
+  onAdjustReps: (Int) -> Unit,
+) {
+  Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.SpaceBetween,
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Text(
+        text = exercise.name,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.weight(1f).padding(end = 8.dp),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(
+        text = "План: ${exercise.targetSummary}",
+        style = MonoTextStyles.small,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      DiaryStepperField(
+        label = "Подходы",
+        value = exercise.todaySets,
+        onDecrement = { onAdjustSets(-1) },
+        onIncrement = { onAdjustSets(1) },
+        modifier = Modifier.weight(1f),
+      )
+      DiaryStepperField(
+        label = "Повторы",
+        value = exercise.todayReps,
+        onDecrement = { onAdjustReps(-1) },
+        onIncrement = { onAdjustReps(1) },
+        modifier = Modifier.weight(1f),
+      )
+    }
+  }
+}
+
+@Composable
+private fun DiaryStepperField(
+  label: String,
+  value: Int,
+  onDecrement: () -> Unit,
+  onIncrement: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier,
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Surface(
+      shape = RoundedCornerShape(12.dp),
+      color = MaterialTheme.colorScheme.surfaceContainerLow,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().height(42.dp).padding(horizontal = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        IconButton(onClick = onDecrement, modifier = Modifier.size(34.dp)) {
+          Icon(
+            imageVector = Icons.Filled.Remove,
+            contentDescription = "Уменьшить",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+          )
+        }
+        Text(
+          text = value.toString(),
+          style = MonoTextStyles.medium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        IconButton(onClick = onIncrement, modifier = Modifier.size(34.dp)) {
+          Icon(
+            imageVector = Icons.Filled.Add,
+            contentDescription = "Увеличить",
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(16.dp),
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun OtherPlanCard(
+  plan: WorkoutPlan,
+  expanded: Boolean,
+  onToggleExpand: () -> Unit,
+  onActivate: () -> Unit,
+  onEdit: () -> Unit,
+  onDelete: () -> Unit,
+) {
+  val subtitleParts = buildList {
+    if (plan.scheduleDays.isNotEmpty()) add(plan.scheduleDaysLabel)
+    add("${plan.exercises.size} упр.")
+    add("${plan.totalTargetSets} подх.")
+  }
+
+  UGymCard(
+    modifier = Modifier.fillMaxWidth(),
+    onClick = onToggleExpand,
+  ) {
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(
+          modifier = Modifier.weight(1f).padding(end = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+          Text(
+            text = plan.planHeader,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+          )
+          Text(
+            text = subtitleParts.joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
+
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+          IconButton(onClick = onEdit, modifier = Modifier.size(34.dp)) {
+            Icon(
+              imageVector = Icons.Outlined.Edit,
+              contentDescription = "Редактировать",
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+          IconButton(onClick = onDelete, modifier = Modifier.size(34.dp)) {
+            Icon(
+              imageVector = Icons.Outlined.DeleteOutline,
+              contentDescription = "Удалить",
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(18.dp),
+            )
+          }
+          Icon(
+            imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+            contentDescription = if (expanded) "Свернуть" else "Развернуть",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+          )
+        }
+      }
+
+      AnimatedVisibility(visible = expanded) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+          HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+          if (plan.exercises.isEmpty()) {
+            Text(
+              text = "Упражнения ещё не добавлены",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          } else {
+            plan.exercises.forEach { ex ->
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom,
+                verticalAlignment = Alignment.CenterVertically,
               ) {
-                Row(
-                  verticalAlignment = Alignment.Bottom,
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  Text(
-                    text = "$latestOneRm ${strings.kgUnit}",
-                    style = MaterialTheme.typography.displayMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                  )
-                  Text(
-                    text = strings.epleyFormula,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 5.dp),
-                  )
-                }
                 Text(
-                  text = "${strings.bestSetPrefix} 80×6",
+                  text = ex.name,
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = MaterialTheme.colorScheme.onSurface,
+                  modifier = Modifier.weight(1f).padding(end = 8.dp),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                  text = ex.targetSummary,
                   style = MonoTextStyles.small,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.padding(bottom = 5.dp),
                 )
               }
+            }
+          }
 
-              OneRmBarChart(points = state.oneRmHistory)
+          Button(
+            onClick = onActivate,
+            modifier = Modifier.fillMaxWidth().height(44.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors =
+              ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+          ) {
+            Text(
+              text = "Сделать активным планом",
+              style = MaterialTheme.typography.labelLarge,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+private val RU_MONTHS =
+  listOf(
+    "Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
+    "Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+  )
+
+private fun formatYmd(year: Int, monthZeroBased: Int, day: Int): String =
+  "%04d-%02d-%02d".format(year, monthZeroBased + 1, day)
+
+private fun formatDmyFromYmd(ymd: String): String {
+  val parts = ymd.split("-")
+  if (parts.size != 3) return ymd
+  return "${parts[2]}.${parts[1]}.${parts[0]}"
+}
+
+private data class CalendarMonthSpec(
+  val year: Int,
+  val monthZeroBased: Int,
+)
+
+@Composable
+private fun WorkoutCalendarSection(
+  calendar: WorkoutCalendarState,
+  onLoadCalendar: (month: String?, fromDate: String?, toDate: String?) -> Unit,
+) {
+  val todayCal = remember { Calendar.getInstance() }
+  val todayYear = todayCal.get(Calendar.YEAR)
+  val todayMonth = todayCal.get(Calendar.MONTH)
+  val todayDay = todayCal.get(Calendar.DAY_OF_MONTH)
+  val todayYmd = remember(todayYear, todayMonth, todayDay) {
+    formatYmd(todayYear, todayMonth, todayDay)
+  }
+  val defaultStartYmd = remember(todayYear, todayMonth) {
+    formatYmd(todayYear, todayMonth, 1)
+  }
+
+  var appliedStart by rememberSaveable { mutableStateOf(defaultStartYmd) }
+  var appliedEnd by rememberSaveable { mutableStateOf(todayYmd) }
+  var showRangePicker by remember { mutableStateOf(false) }
+
+  if (showRangePicker) {
+    DateRangeCalendarModal(
+      initialStart = appliedStart,
+      initialEnd = appliedEnd,
+      todayYmd = todayYmd,
+      trainedDates = remember(calendar.days) { calendar.days.map { it.date }.toSet() },
+      onDismiss = { showRangePicker = false },
+      onApply = { start, end ->
+        appliedStart = start
+        appliedEnd = end
+        showRangePicker = false
+        onLoadCalendar(null, start, end)
+      },
+    )
+  }
+
+  val rangeLabel =
+    if (appliedStart == appliedEnd) {
+      formatDmyFromYmd(appliedStart)
+    } else {
+      "${formatDmyFromYmd(appliedStart)} - ${formatDmyFromYmd(appliedEnd)}"
+    }
+
+  val filteredSessions =
+    remember(calendar.sessions, appliedStart, appliedEnd) {
+      calendar.sessions.filter { it.date in appliedStart..appliedEnd }
+    }
+
+  Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    // Period selector card (opens the full-screen scrollable calendar picker)
+    UGymCard(
+      modifier = Modifier.fillMaxWidth().testTag("open_calendar_picker_card"),
+      onClick = { showRangePicker = true },
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          modifier = Modifier.weight(1f),
+        ) {
+          Box(
+            modifier =
+              Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+            contentAlignment = Alignment.Center,
+          ) {
+            Icon(
+              imageVector = Icons.Outlined.CalendarMonth,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.size(20.dp),
+            )
+          }
+          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+              text = "Выбранный период",
+              style = MaterialTheme.typography.labelSmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+              text = rangeLabel,
+              style = MonoTextStyles.medium,
+              color = MaterialTheme.colorScheme.onSurface,
+            )
+          }
+        }
+
+        Icon(
+          imageVector = Icons.Filled.ChevronRight,
+          contentDescription = "Выбрать период",
+          tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+    }
+
+    // Sessions list for the applied period
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(
+          text = "Тренировки за период",
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+          text = "${filteredSessions.size}",
+          style = MonoTextStyles.small,
+          color = MaterialTheme.colorScheme.primary,
+        )
+      }
+
+      if (filteredSessions.isEmpty()) {
+        UGymCard(modifier = Modifier.fillMaxWidth()) {
+          Text(
+            text = "За выбранный период тренировок нет",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
+          )
+        }
+      } else {
+        filteredSessions.forEach { s ->
+          UGymCard(modifier = Modifier.fillMaxWidth()) {
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(14.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = s.title,
+                  style = MaterialTheme.typography.titleMedium,
+                  color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                  text = "${formatDmyFromYmd(s.date)} · ${s.setsCount} подх.",
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+              if (s.volumeKg > 0) {
+                Text(
+                  text = "${s.volumeKg} кг",
+                  style = MonoTextStyles.small,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
             }
           }
         }
@@ -279,57 +922,399 @@ fun DiaryScreen(
 }
 
 @Composable
-private fun OneRmBarChart(points: List<OneRmPoint>) {
-  val maxValue = (points.maxOfOrNull { it.valueKg } ?: 100).coerceAtLeast(1)
-  val minValue = (points.minOfOrNull { it.valueKg } ?: 0)
-  val span = (maxValue - minValue).coerceAtLeast(1)
+private fun DateRangeCalendarModal(
+  initialStart: String,
+  initialEnd: String,
+  todayYmd: String,
+  trainedDates: Set<String>,
+  onDismiss: () -> Unit,
+  onApply: (startYmd: String, endYmd: String) -> Unit,
+) {
+  var startDate by remember { mutableStateOf<String?>(initialStart) }
+  var endDate by remember { mutableStateOf<String?>(initialEnd) }
 
-  Row(
-    modifier = Modifier.fillMaxWidth().height(96.dp),
-    horizontalArrangement = Arrangement.spacedBy(8.dp),
-    verticalAlignment = Alignment.Bottom,
+  // Last 12 months ending with the current month
+  val months = remember {
+    val list = mutableListOf<CalendarMonthSpec>()
+    val cal = Calendar.getInstance()
+    cal.add(Calendar.MONTH, -11)
+    repeat(12) {
+      list += CalendarMonthSpec(cal.get(Calendar.YEAR), cal.get(Calendar.MONTH))
+      cal.add(Calendar.MONTH, 1)
+    }
+    list
+  }
+
+  val listState = rememberLazyListState()
+  LaunchedEffect(Unit) {
+    listState.scrollToItem(months.lastIndex)
+  }
+
+  val effectiveStart = startDate
+  val effectiveEnd = endDate ?: startDate
+  val headerRangeText =
+    when {
+      effectiveStart != null && effectiveEnd != null && effectiveStart != effectiveEnd ->
+        "${formatDmyFromYmd(effectiveStart)} - ${formatDmyFromYmd(effectiveEnd)}"
+      effectiveStart != null -> formatDmyFromYmd(effectiveStart)
+      else -> "Выберите период"
+    }
+
+  fun onTapDate(dateStr: String) {
+    if (dateStr > todayYmd) return
+    when {
+      startDate == null -> {
+        startDate = dateStr
+        endDate = null
+      }
+      endDate == null -> {
+        val lo = minOf(startDate!!, dateStr)
+        val hi = maxOf(startDate!!, dateStr)
+        startDate = lo
+        endDate = hi
+      }
+      else -> {
+        startDate = dateStr
+        endDate = null
+      }
+    }
+  }
+
+  Dialog(
+    onDismissRequest = onDismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
   ) {
-    points.forEach { point ->
-      val ratio = (0.48f + 0.52f * ((point.valueKg - minValue).toFloat() / span.toFloat())).coerceIn(0.4f, 1f)
-      Column(
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Bottom,
-      ) {
+    Surface(
+      modifier = Modifier.fillMaxSize(),
+      color = MaterialTheme.colorScheme.surface,
+    ) {
+      Column(modifier = Modifier.fillMaxSize()) {
+        // Top Header: <   01.12.2026 - 20.12.2026
         Box(
           modifier =
             Modifier
               .fillMaxWidth()
-              .weight(1f),
-          contentAlignment = Alignment.BottomCenter,
+              .windowInsetsPadding(WindowInsets.statusBars)
+              .padding(horizontal = 8.dp, vertical = 10.dp),
         ) {
-          Box(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .fillMaxHeight(ratio)
-                .clip(RoundedCornerShape(6.dp))
-                .background(
-                  if (point.isLatest) {
-                    MaterialTheme.colorScheme.primary
-                  } else {
-                    MaterialTheme.colorScheme.secondaryContainer
-                  }
-                ),
+          IconButton(
+            onClick = onDismiss,
+            modifier = Modifier.align(Alignment.CenterStart),
+          ) {
+            Icon(
+              imageVector = Icons.Filled.ChevronLeft,
+              contentDescription = "Назад",
+              tint = MaterialTheme.colorScheme.onSurface,
+            )
+          }
+          Text(
+            text = headerRangeText,
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.align(Alignment.Center),
           )
         }
-        Text(
-          text = point.valueKg.toString(),
-          style = MonoTextStyles.small,
-          color =
-            if (point.isLatest) {
-              MaterialTheme.colorScheme.primary
-            } else {
-              MaterialTheme.colorScheme.onSurfaceVariant
+
+        // Sticky Weekday Row: Пн Вт Ср Чт Пт Сб Вс
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .padding(horizontal = 16.dp, vertical = 8.dp),
+        ) {
+          WEEK_DAYS.forEach { d ->
+            Text(
+              text = d,
+              style = MaterialTheme.typography.labelMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              textAlign = TextAlign.Center,
+              modifier = Modifier.weight(1f),
+            )
+          }
+        }
+
+        // Vertically Scrollable Months List
+        LazyColumn(
+          state = listState,
+          modifier = Modifier.weight(1f).fillMaxWidth(),
+          contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+          items(months, key = { "${it.year}-${it.monthZeroBased}" }) { spec ->
+            MonthCalendarBlock(
+              spec = spec,
+              todayYmd = todayYmd,
+              rangeStart = effectiveStart,
+              rangeEnd = effectiveEnd,
+              trainedDates = trainedDates,
+              onTapDate = ::onTapDate,
+            )
+          }
+        }
+
+        // Bottom Fixed "Применить" Button
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .windowInsetsPadding(WindowInsets.navigationBars)
+              .padding(horizontal = 16.dp, vertical = 14.dp),
+        ) {
+          Button(
+            onClick = {
+              val s = effectiveStart ?: todayYmd
+              val e = effectiveEnd ?: s
+              onApply(minOf(s, e), maxOf(s, e))
             },
-          modifier = Modifier.padding(top = 4.dp),
-        )
+            enabled = effectiveStart != null,
+            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("apply_calendar_range_button"),
+            shape = RoundedCornerShape(14.dp),
+            colors =
+              ButtonDefaults.buttonColors(
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+              ),
+          ) {
+            Text(
+              text = "Применить",
+              style = MaterialTheme.typography.labelLarge,
+            )
+          }
+        }
       }
     }
   }
 }
+
+@Composable
+private fun MonthCalendarBlock(
+  spec: CalendarMonthSpec,
+  todayYmd: String,
+  rangeStart: String?,
+  rangeEnd: String?,
+  trainedDates: Set<String>,
+  onTapDate: (String) -> Unit,
+) {
+  val cal = remember(spec.year, spec.monthZeroBased) {
+    Calendar.getInstance().apply { set(spec.year, spec.monthZeroBased, 1) }
+  }
+  val daysInMonth = cal.getActualMaximum(Calendar.DAY_OF_MONTH)
+  val firstOffset = remember(spec.year, spec.monthZeroBased) {
+    val dow = cal.get(Calendar.DAY_OF_WEEK)
+    if (dow == Calendar.SUNDAY) 6 else dow - 2
+  }
+  val totalCells = firstOffset + daysInMonth
+  val rows = (totalCells + 6) / 7
+  val rangeLo = if (rangeStart != null && rangeEnd != null) minOf(rangeStart, rangeEnd) else rangeStart
+  val rangeHi = if (rangeStart != null && rangeEnd != null) maxOf(rangeStart, rangeEnd) else rangeStart
+  val hasMultiDayRange = rangeLo != null && rangeHi != null && rangeLo != rangeHi
+  val bandColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text(
+      text = "${RU_MONTHS[spec.monthZeroBased]} ${spec.year}",
+      style = MaterialTheme.typography.titleMedium,
+      color = MaterialTheme.colorScheme.onSurface,
+      textAlign = TextAlign.Center,
+      modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+    )
+
+    for (row in 0 until rows) {
+      Row(
+        modifier = Modifier.fillMaxWidth().height(42.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        for (col in 0 until 7) {
+          val cellIndex = row * 7 + col
+          val dayNum = cellIndex - firstOffset + 1
+          if (dayNum !in 1..daysInMonth) {
+            Box(modifier = Modifier.weight(1f).fillMaxHeight())
+          } else {
+            val dateStr = formatYmd(spec.year, spec.monthZeroBased, dayNum)
+            val isFuture = dateStr > todayYmd
+            val isStart = dateStr == rangeLo
+            val isEnd = dateStr == rangeHi
+            val isSelectedEdge = isStart || isEnd
+            val isInRange = rangeLo != null && rangeHi != null && dateStr in rangeLo..rangeHi
+            val isTrained = trainedDates.contains(dateStr)
+
+            // Continuous horizontal range strip across each week row
+            val showLeftHalf = hasMultiDayRange && isInRange && !isStart && col > 0
+            val showRightHalf = hasMultiDayRange && isInRange && !isEnd && col < 6
+            val cellBandShape =
+              when {
+                isStart || col == 0 -> RoundedCornerShape(topStart = 21.dp, bottomStart = 21.dp)
+                isEnd || col == 6 -> RoundedCornerShape(topEnd = 21.dp, bottomEnd = 21.dp)
+                else -> RoundedCornerShape(0.dp)
+              }
+
+            Box(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .fillMaxHeight()
+                  .clickable(enabled = !isFuture) { onTapDate(dateStr) },
+              contentAlignment = Alignment.Center,
+            ) {
+              // Continuous range background band
+              if (hasMultiDayRange && isInRange) {
+                Row(modifier = Modifier.fillMaxWidth().height(38.dp)) {
+                  Box(
+                    modifier =
+                      Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(
+                          color = if (showLeftHalf || (!isStart && col == 0)) bandColor else Color.Transparent,
+                          shape = if (col == 0 && !isStart) RoundedCornerShape(topStart = 19.dp, bottomStart = 19.dp) else RoundedCornerShape(0.dp),
+                        ),
+                  )
+                  Box(
+                    modifier =
+                      Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .background(
+                          color = if (showRightHalf || (!isEnd && col == 6)) bandColor else Color.Transparent,
+                          shape = if (col == 6 && !isEnd) RoundedCornerShape(topEnd = 19.dp, bottomEnd = 19.dp) else RoundedCornerShape(0.dp),
+                        ),
+                  )
+                }
+                if (!isSelectedEdge) {
+                  Box(
+                    modifier =
+                      Modifier
+                        .fillMaxWidth()
+                        .height(38.dp)
+                        .clip(cellBandShape)
+                        .background(bandColor),
+                  )
+                }
+              }
+
+              // Double-ring start/end circle matching the reference photo
+              if (isSelectedEdge) {
+                Box(
+                  modifier =
+                    Modifier
+                      .size(38.dp)
+                      .clip(CircleShape)
+                      .background(MaterialTheme.colorScheme.surface)
+                      .border(1.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                      .padding(3.dp)
+                      .clip(CircleShape)
+                      .background(MaterialTheme.colorScheme.primary),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text(
+                    text = dayNum.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                  )
+                }
+              } else {
+                Column(
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.Center,
+                ) {
+                  Text(
+                    text = dayNum.toString(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color =
+                      when {
+                        isFuture -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+                        else -> MaterialTheme.colorScheme.onSurface
+                      },
+                  )
+                  if (isTrained && !isFuture) {
+                    Box(
+                      modifier =
+                        Modifier
+                          .padding(top = 1.dp)
+                          .size(4.dp)
+                          .clip(CircleShape)
+                          .background(MaterialTheme.colorScheme.primary),
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PlanEditorFields(
+  name: String,
+  onNameChange: (String) -> Unit,
+  selectedDays: List<String>,
+  onToggleDay: (String) -> Unit,
+  label: String,
+) {
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    OutlinedTextField(
+      value = name,
+      onValueChange = onNameChange,
+      label = { Text(label) },
+      singleLine = true,
+      shape = RoundedCornerShape(14.dp),
+      modifier = Modifier.fillMaxWidth().testTag("new_plan_name_input"),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      Text(
+        text = "Дни тренировок",
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        WEEK_DAYS.forEach { day ->
+          val active = selectedDays.contains(day)
+          Box(
+            modifier =
+              Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(
+                  if (active) MaterialTheme.colorScheme.primary
+                  else MaterialTheme.colorScheme.surfaceContainerLow
+                )
+                .border(
+                  1.dp,
+                  if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                  RoundedCornerShape(10.dp),
+                )
+                .clickable(role = Role.Checkbox) { onToggleDay(day) }
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+          ) {
+            Text(
+              text = day,
+              style = MaterialTheme.typography.labelSmall,
+              color =
+                if (active) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurface,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+private fun formatPlansCount(count: Int): String =
+  when {
+    count % 10 == 1 && count % 100 != 11 -> "$count план"
+    count % 10 in 2..4 && count % 100 !in 12..14 -> "$count плана"
+    else -> "$count планов"
+  }

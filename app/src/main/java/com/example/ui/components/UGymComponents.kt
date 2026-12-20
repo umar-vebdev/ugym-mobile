@@ -96,23 +96,34 @@ fun StatusPill(
   containerColor: Color,
   contentColor: Color,
   modifier: Modifier = Modifier,
+  borderColor: Color = contentColor.copy(alpha = 0.22f),
+  dotColor: Color? = contentColor,
   leadingIcon: ImageVector? = null,
 ) {
   Row(
     modifier =
       modifier
-        .clip(CircleShape)
+        .clip(RoundedCornerShape(10.dp))
         .background(containerColor)
-        .padding(horizontal = 10.dp, vertical = 4.dp),
+        .border(1.dp, borderColor, RoundedCornerShape(10.dp))
+        .padding(horizontal = 9.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     if (leadingIcon != null) {
       Icon(
         imageVector = leadingIcon,
         contentDescription = null,
         tint = contentColor,
-        modifier = Modifier.size(14.dp),
+        modifier = Modifier.size(13.dp),
+      )
+    } else if (dotColor != null) {
+      Box(
+        modifier =
+          Modifier
+            .size(6.dp)
+            .clip(CircleShape)
+            .background(dotColor),
       )
     }
     Text(
@@ -130,12 +141,23 @@ fun SuccessBadge(
   text: String,
   modifier: Modifier = Modifier,
   leadingIcon: ImageVector? = null,
+  overPhoto: Boolean = false,
 ) {
   val ext = UGymThemeDefaults.extendedColors
+  val accent = if (ext.isDark) Color(0xFF75BF95) else Color(0xFF1F6E43)
+  val dot = if (ext.isDark) Color(0xFF56B881) else Color(0xFF228B52)
+  val bg =
+    if (overPhoto) {
+      MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
+    } else {
+      accent.copy(alpha = if (ext.isDark) 0.13f else 0.10f)
+    }
   StatusPill(
     text = text,
-    containerColor = ext.successContainer,
-    contentColor = ext.onSuccessContainer,
+    containerColor = bg,
+    contentColor = accent,
+    borderColor = accent.copy(alpha = if (ext.isDark) 0.26f else 0.22f),
+    dotColor = dot,
     modifier = modifier,
     leadingIcon = leadingIcon,
   )
@@ -145,13 +167,19 @@ fun SuccessBadge(
 fun WarningBadge(
   text: String,
   modifier: Modifier = Modifier,
+  leadingIcon: ImageVector? = null,
 ) {
   val ext = UGymThemeDefaults.extendedColors
+  val accent = if (ext.isDark) Color(0xFFDCAE68) else Color(0xFF9A5B13)
+  val dot = if (ext.isDark) Color(0xFFD9A354) else Color(0xFFC27418)
   StatusPill(
     text = text,
-    containerColor = ext.warningContainer,
-    contentColor = ext.onWarningContainer,
+    containerColor = accent.copy(alpha = if (ext.isDark) 0.13f else 0.10f),
+    contentColor = accent,
+    borderColor = accent.copy(alpha = if (ext.isDark) 0.26f else 0.22f),
+    dotColor = dot,
     modifier = modifier,
+    leadingIcon = leadingIcon,
   )
 }
 
@@ -346,6 +374,7 @@ fun AsyncOrLocalImage(
   contentDescription: String,
   modifier: Modifier = Modifier,
   contentScale: ContentScale = ContentScale.Crop,
+  fallbackInitials: String? = null,
 ) {
   when {
     !remoteUrl.isNullOrBlank() ->
@@ -364,10 +393,30 @@ fun AsyncOrLocalImage(
         modifier = modifier,
         contentScale = contentScale,
       )
+    !fallbackInitials.isNullOrBlank() ->
+      Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = fallbackInitials,
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+      }
     else ->
       Box(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
       )
+  }
+}
+
+fun initialsFor(fullName: String): String {
+  val parts = fullName.trim().split(Regex("\\s+")).filter { it.isNotBlank() }
+  return when {
+    parts.isEmpty() -> "?"
+    parts.size == 1 -> parts[0].take(1).uppercase()
+    else -> (parts[0].take(1) + parts[1].take(1)).uppercase()
   }
 }
 

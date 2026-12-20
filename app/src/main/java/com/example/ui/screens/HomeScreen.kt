@@ -22,7 +22,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CardMembership
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QrCode2
@@ -60,6 +62,7 @@ import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymCircleIconButton
 import com.example.ui.components.WarningBadge
+import com.example.ui.components.initialsFor
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.theme.UGymThemeDefaults
@@ -81,6 +84,8 @@ fun HomeScreen(
   onOpenMyQr: () -> Unit,
   onOpenSchedule: (String) -> Unit,
   onOpenReceipts: () -> Unit,
+  onOpenProfile: () -> Unit = {},
+  onOpenGyms: () -> Unit = {},
 ) {
   var showNotifications by remember { mutableStateOf(false) }
 
@@ -161,11 +166,14 @@ fun HomeScreen(
               localRes = state.user.avatarRes,
               remoteUrl = state.user.avatarUrl,
               contentDescription = state.user.fullName,
+              fallbackInitials = initialsFor(state.user.fullName),
               modifier =
                 Modifier
                   .size(44.dp)
                   .clip(CircleShape)
-                  .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                  .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                  .clickable(onClick = onOpenProfile)
+                  .testTag("home_avatar_button"),
             )
             Column {
               Text(
@@ -327,6 +335,64 @@ fun HomeScreen(
                         .clickable {
                           coroutineScope.launch { pagerState.animateScrollToPage(index) }
                         },
+                  )
+                }
+              }
+            }
+          } else {
+            UGymCard(
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            ) {
+              Column(
+                modifier = Modifier.fillMaxWidth().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                Box(
+                  modifier =
+                    Modifier
+                      .size(52.dp)
+                      .clip(CircleShape)
+                      .background(MaterialTheme.colorScheme.secondaryContainer),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Icon(
+                    imageVector = Icons.Outlined.CardMembership,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(26.dp),
+                  )
+                }
+                Column(
+                  horizontalAlignment = Alignment.CenterHorizontally,
+                  verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                  Text(
+                    text = "Нет активных абонементов",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                  Text(
+                    text = "Выберите зал в каталоге и оформите заявку — оплата на кассе зала",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                  )
+                }
+                Button(
+                  onClick = onOpenGyms,
+                  modifier = Modifier.fillMaxWidth().height(48.dp),
+                  shape = RoundedCornerShape(12.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Outlined.Explore,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                  )
+                  Text(
+                    text = "Открыть каталог залов",
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(start = 8.dp),
                   )
                 }
               }
@@ -539,7 +605,10 @@ private fun HeroMembershipPassCard(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          SuccessBadge(text = pass.statusLabel.ifBlank { strings.statusActive })
+          SuccessBadge(
+            text = pass.statusLabel.ifBlank { strings.statusActive },
+            overPhoto = true,
+          )
           Box(
             modifier =
               Modifier

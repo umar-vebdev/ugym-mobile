@@ -45,14 +45,14 @@ private val LightExtendedColors =
 
 private val DarkExtendedColors =
   UGymExtendedColors(
-    success = Color(0xFF6DD59A),
-    onSuccess = Color(0xFF00391D),
-    successContainer = Color(0xFF0B522D),
-    onSuccessContainer = Color(0xFFD8F3E3),
-    warning = Color(0xFFF3B866),
-    onWarning = Color(0xFF452400),
-    warningContainer = Color(0xFF663800),
-    onWarningContainer = Color(0xFFFCEAD2),
+    success = Color(0xFF3E8E63),
+    onSuccess = Color(0xFFFFFFFF),
+    successContainer = Color(0xFF1D382B),
+    onSuccessContainer = Color(0xFFCDE8D8),
+    warning = Color(0xFFB8833D),
+    onWarning = Color(0xFFFFFFFF),
+    warningContainer = Color(0xFF3B2E1E),
+    onWarningContainer = Color(0xFFF0D9B8),
     isDark = true,
   )
 

@@ -289,8 +289,8 @@ fun UGymPopupDialog(
           .widthIn(max = 420.dp),
       shape = RoundedCornerShape(24.dp),
       color = MaterialTheme.colorScheme.surfaceContainerLowest,
-      border = BorderStroke(1.dp, palette.borderColor),
-      shadowElevation = 12.dp,
+      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+      shadowElevation = 8.dp,
     ) {
       Column(
         modifier = Modifier.fillMaxWidth().padding(22.dp),
@@ -352,7 +352,10 @@ fun UGymPopupDialog(
               text = cancelText,
               style = MaterialTheme.typography.labelLarge,
               color = MaterialTheme.colorScheme.onSurface,
+              textAlign = TextAlign.Center,
               maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.fillMaxWidth(),
             )
           }
 
@@ -370,7 +373,10 @@ fun UGymPopupDialog(
             Text(
               text = confirmText,
               style = MaterialTheme.typography.labelLarge,
+              textAlign = TextAlign.Center,
               maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.fillMaxWidth(),
             )
           }
         }

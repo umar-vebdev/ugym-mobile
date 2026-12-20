@@ -13,6 +13,7 @@ import com.example.data.api.PublicGymDto
 import com.example.data.api.PublicGymReviewDto
 import com.example.data.api.PublicMembershipTypeDto
 import com.example.data.api.SaleDto
+import com.example.data.api.WorkoutCalendarDto
 import com.example.data.api.WorkoutPlanDto
 import com.example.data.api.WorkoutSessionDto
 import com.example.domain.model.GroupClassBooking
@@ -28,6 +29,9 @@ import com.example.domain.model.PassLimitType
 import com.example.domain.model.ReceiptRecord
 import com.example.domain.model.UserProfile
 import com.example.domain.model.VisitRecord
+import com.example.domain.model.WorkoutCalendarDay
+import com.example.domain.model.WorkoutCalendarSession
+import com.example.domain.model.WorkoutCalendarState
 import com.example.domain.model.WorkoutExercise
 import com.example.domain.model.WorkoutPlan
 import com.example.domain.model.WorkoutSet
@@ -400,7 +404,7 @@ internal fun WorkoutPlanDto.toDomain(activeSession: WorkoutSessionDto? = null): 
       WorkoutExercise(
         id = item.exercise?.publicId ?: "ex_${item.exerciseId}",
         name = item.exercise?.name ?: "Упражнение #${item.exerciseId}",
-        targetSummary = "${item.targetSets} × ${item.targetReps}$weightSuffix",
+        targetSummary = "${item.targetSets}×${item.targetReps}$weightSuffix",
         previousOneRmKg = null,
         targetSets = item.targetSets,
         defaultWeightKg = weightKg,
@@ -408,6 +412,8 @@ internal fun WorkoutPlanDto.toDomain(activeSession: WorkoutSessionDto? = null): 
         completedSets = exSets,
         backendExerciseId = item.exerciseId,
         muscleGroup = item.exercise?.muscleGroup ?: "full_body",
+        todaySets = exSets.size,
+        todayReps = item.targetReps,
       )
     }
 
@@ -416,14 +422,39 @@ internal fun WorkoutPlanDto.toDomain(activeSession: WorkoutSessionDto? = null): 
     planHeader = title,
     sessionTitle = activeSession?.title ?: title,
     dateLabel = activeSession?.startedAt?.let { formatIsoShortDate(it) } ?: "Сегодня",
-    durationEstimate = description ?: "${mappedExercises.size} упражн. · $level",
+    durationEstimate = description ?: "${mappedExercises.size} упр. · ${mappedExercises.sumOf { it.targetSets }} подх.",
     exercises = mappedExercises,
     backendPlanId = id,
     level = level,
     description = description,
     isPlatform = isPlatform,
+    scheduleDays = scheduleDays,
+    isPrimary = isPrimary,
   )
 }
+
+internal fun WorkoutCalendarDto.toDomain(): WorkoutCalendarState =
+  WorkoutCalendarState(
+    month = month,
+    completedDaysCount = completedDaysCount,
+    days = days.map { d ->
+      WorkoutCalendarDay(
+        date = d.date,
+        sessionsCount = d.sessionsCount,
+        totalSets = d.totalSets,
+        visitsCount = d.visitsCount,
+      )
+    },
+    sessions = sessions.map { s ->
+      WorkoutCalendarSession(
+        id = s.id,
+        title = s.title,
+        date = s.date,
+        setsCount = s.setsCount,
+        volumeKg = (s.volumeGrams / 1000.0).roundToInt(),
+      )
+    },
+  )
 
 internal fun ExerciseProgressDto.toOneRmPoints(): List<OneRmPoint> {
   val recent = entries.takeLast(6)
