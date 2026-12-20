@@ -22,6 +22,8 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
@@ -54,7 +56,6 @@ import androidx.compose.ui.util.lerp
 import com.example.domain.model.MembershipPass
 import com.example.domain.model.PassLimitType
 import com.example.ui.components.AsyncOrLocalImage
-import com.example.ui.components.LanguageTogglePill
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymCircleIconButton
@@ -72,7 +73,7 @@ fun HomeScreen(
   state: UGymUiState,
   strings: UGymStrings,
   contentPadding: PaddingValues,
-  onToggleLanguage: () -> Unit,
+  onToggleDarkTheme: () -> Unit,
   onMarkNotificationsRead: () -> Unit,
   onSwitchPass: () -> Unit,
   onSelectPass: (Int) -> Unit = {},
@@ -173,7 +174,7 @@ fun HomeScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
               Text(
-                text = "${strings.greetingPrefix} ${state.user.firstName}",
+                text = state.user.firstName,
                 style = MaterialTheme.typography.headlineLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -186,9 +187,16 @@ fun HomeScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
           ) {
-            LanguageTogglePill(
-              currentCode = state.language.code,
-              onClick = onToggleLanguage,
+            UGymCircleIconButton(
+              icon =
+                if (state.isDarkTheme) {
+                  Icons.Outlined.LightMode
+                } else {
+                  Icons.Outlined.DarkMode
+                },
+              contentDescription = if (state.isDarkTheme) "Светлая тема" else "Тёмная тема",
+              onClick = onToggleDarkTheme,
+              modifier = Modifier.testTag("theme_toggle_button"),
             )
             UGymCircleIconButton(
               icon = Icons.Outlined.Notifications,
@@ -608,6 +616,7 @@ private fun HeroMembershipPassCard(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
+          val isDark = UGymThemeDefaults.extendedColors.isDark
           Button(
             onClick = onOpenScanner,
             modifier = Modifier.weight(1f).height(48.dp).testTag("hero_scanner_button"),
@@ -615,7 +624,12 @@ private fun HeroMembershipPassCard(
             colors =
               ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                contentColor = MaterialTheme.colorScheme.primary,
+                contentColor =
+                  if (isDark) {
+                    MaterialTheme.colorScheme.onSurface
+                  } else {
+                    MaterialTheme.colorScheme.primary
+                  },
               ),
             contentPadding = PaddingValues(horizontal = 10.dp),
           ) {

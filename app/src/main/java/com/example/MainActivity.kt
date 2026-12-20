@@ -20,12 +20,15 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -56,9 +59,7 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     setContent {
-      UGymTheme(darkTheme = false) {
-        UGymApp()
-      }
+      UGymApp()
     }
   }
 }
@@ -68,6 +69,24 @@ private fun UGymApp(
   viewModel: UGymViewModel = viewModel(),
 ) {
   val state by viewModel.uiState.collectAsStateWithLifecycle()
+  val view = LocalView.current
+  SideEffect {
+    val window = (view.context as? ComponentActivity)?.window ?: return@SideEffect
+    val controller = WindowCompat.getInsetsController(window, view)
+    controller.isAppearanceLightStatusBars = !state.isDarkTheme
+    controller.isAppearanceLightNavigationBars = !state.isDarkTheme
+  }
+
+  UGymTheme(darkTheme = state.isDarkTheme) {
+    UGymAppContent(state = state, viewModel = viewModel)
+  }
+}
+
+@Composable
+private fun UGymAppContent(
+  state: com.example.ui.viewmodel.UGymUiState,
+  viewModel: UGymViewModel,
+) {
   val strings = stringsFor(state.language)
   val navController = rememberNavController()
   val backStackEntry by navController.currentBackStackEntryAsState()
@@ -192,7 +211,7 @@ private fun UGymApp(
           state = state,
           strings = strings,
           contentPadding = innerPadding,
-          onToggleLanguage = viewModel::toggleLanguage,
+          onToggleDarkTheme = viewModel::toggleDarkTheme,
           onMarkNotificationsRead = viewModel::markNotificationsRead,
           onSwitchPass = viewModel::switchActivePass,
           onSelectPass = viewModel::selectPass,

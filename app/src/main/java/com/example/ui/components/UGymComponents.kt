@@ -195,13 +195,13 @@ fun UGymCircleIconButton(
             .offset(x = (-2).dp, y = 2.dp)
             .size(20.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.secondary),
+            .background(Color(0xFFE53935)),
         contentAlignment = Alignment.Center,
       ) {
         Text(
           text = badgeCount.toString(),
           style = com.example.ui.theme.MonoTextStyles.small,
-          color = MaterialTheme.colorScheme.onSecondary,
+          color = Color.White,
         )
       }
     }
@@ -569,8 +569,9 @@ fun DynamicQrMatrixCanvas(
   seed: Int,
   modifier: Modifier = Modifier,
   payload: String? = null,
+  foregroundColor: Color = Color(0xFF111415),
 ) {
-  val fg = MaterialTheme.colorScheme.onSurface
+  val fg = foregroundColor
   val effectiveSeed = if (!payload.isNullOrBlank()) payload.hashCode() else seed
   Canvas(modifier = modifier) {
     val scale = size.width / 120f

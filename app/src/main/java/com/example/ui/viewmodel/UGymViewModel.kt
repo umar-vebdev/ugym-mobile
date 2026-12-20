@@ -36,6 +36,7 @@ import kotlinx.coroutines.launch
 data class UGymUiState(
   val language: AppLanguage = AppLanguage.RU,
   val pushEnabled: Boolean = true,
+  val isDarkTheme: Boolean = false,
   val isAuthenticated: Boolean = true,
   val isLoading: Boolean = false,
   val user: UserProfile = UGymPreviewData.userProfile,
@@ -121,6 +122,7 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       val lang = prefs.languageFlow.first()
       val push = prefs.pushEnabledFlow.first()
+      val dark = prefs.darkThemeFlow.first()
       val savedToken = prefs.authTokenFlow.first()
       currentDeviceToken = prefs.deviceTokenFlow.first()
       currentToken = savedToken
@@ -129,6 +131,7 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
         it.copy(
           language = lang,
           pushEnabled = push,
+          isDarkTheme = dark,
           isAuthenticated = if (isLiveApiConnected) hasToken else true,
           activeFilters = if (isLiveApiConnected) emptySet() else it.activeFilters,
         )
@@ -364,6 +367,12 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     val next = if (_uiState.value.language == AppLanguage.RU) AppLanguage.TJ else AppLanguage.RU
     _uiState.update { it.copy(language = next) }
     viewModelScope.launch { prefs.setLanguage(next) }
+  }
+
+  fun toggleDarkTheme() {
+    val next = !_uiState.value.isDarkTheme
+    _uiState.update { it.copy(isDarkTheme = next) }
+    viewModelScope.launch { prefs.setDarkTheme(next) }
   }
 
   fun setPushEnabled(enabled: Boolean) {

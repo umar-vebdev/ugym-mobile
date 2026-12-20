@@ -14,6 +14,7 @@ private val Context.ugymDataStore by preferencesDataStore(name = "ugym_preferenc
 class PreferencesStore(private val context: Context) {
   private val keyLanguage = stringPreferencesKey("language_code")
   private val keyPushEnabled = booleanPreferencesKey("push_enabled")
+  private val keyDarkTheme = booleanPreferencesKey("dark_theme")
   private val keyAuthToken = stringPreferencesKey("auth_token")
   private val keyDeviceToken = stringPreferencesKey("device_token")
 
@@ -24,6 +25,9 @@ class PreferencesStore(private val context: Context) {
 
   val pushEnabledFlow: Flow<Boolean> =
     context.ugymDataStore.data.map { prefs -> prefs[keyPushEnabled] ?: true }
+
+  val darkThemeFlow: Flow<Boolean> =
+    context.ugymDataStore.data.map { prefs -> prefs[keyDarkTheme] ?: false }
 
   val authTokenFlow: Flow<String?> =
     context.ugymDataStore.data.map { prefs -> prefs[keyAuthToken] }
@@ -37,6 +41,10 @@ class PreferencesStore(private val context: Context) {
 
   suspend fun setPushEnabled(enabled: Boolean) {
     context.ugymDataStore.edit { it[keyPushEnabled] = enabled }
+  }
+
+  suspend fun setDarkTheme(enabled: Boolean) {
+    context.ugymDataStore.edit { it[keyDarkTheme] = enabled }
   }
 
   suspend fun setAuthToken(token: String?) {

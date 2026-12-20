@@ -41,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -172,12 +173,12 @@ fun QrCheckInScreen(
                     SuccessBadge(text = strings.statusActive)
                   }
 
-                  // Crisp High-Contrast QR Matrix
+                  // Crisp High-Contrast QR Matrix (always white paper + dark modules for scanner reliability)
                   Box(
                     modifier =
                       Modifier
                         .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+                        .background(Color.White)
                         .border(
                           1.dp,
                           MaterialTheme.colorScheme.outlineVariant,
@@ -280,7 +281,7 @@ private fun GymScannerViewfinderPanel(
     Surface(
       modifier = Modifier.fillMaxWidth(),
       shape = RoundedCornerShape(16.dp),
-      color = MaterialTheme.colorScheme.inverseSurface,
+      color = Color(0xFF1D2330),
     ) {
       Column(
         modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -319,7 +320,7 @@ private fun GymScannerViewfinderPanel(
         Text(
           text = strings.scannerHint,
           style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.inverseOnSurface,
+          color = Color(0xFFECEFF4),
           textAlign = TextAlign.Center,
         )
 
