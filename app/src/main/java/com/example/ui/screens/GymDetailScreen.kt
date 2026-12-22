@@ -25,7 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Directions
-import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Payments
+import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -40,11 +42,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.Gym
+import com.example.ui.components.AccentBadge
 import com.example.ui.components.AsyncOrLocalImage
+import com.example.ui.components.PhotoOverlayPill
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
@@ -64,6 +70,7 @@ fun GymDetailScreen(
   onBookClass: (String) -> Unit,
 ) {
   val context = LocalContext.current
+  val ext = UGymThemeDefaults.extendedColors
   var selectedTab by rememberSaveable(gym.id, initialTab) { mutableIntStateOf(initialTab) }
 
   Box(
@@ -76,54 +83,69 @@ fun GymDetailScreen(
         PaddingValues(
           start = 16.dp,
           end = 16.dp,
-          top = contentPadding.calculateTopPadding() + 12.dp,
+          top = contentPadding.calculateTopPadding() + 14.dp,
           bottom = contentPadding.calculateBottomPadding() + 28.dp,
         ),
-      verticalArrangement = Arrangement.spacedBy(20.dp),
+      verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-      // Hero Photo & Amenities Card
+      // Hero Photo with 4-corner overlay pills + Amenities + Route/Share Card (Figma 21:329)
       item {
         UGymCard(modifier = Modifier.fillMaxWidth()) {
           Column {
-            AsyncOrLocalImage(
-              localRes = gym.imageRes,
-              remoteUrl = gym.imageUrl,
-              contentDescription = gym.name,
-              modifier = Modifier.fillMaxWidth().height(176.dp),
-            )
+            Box(modifier = Modifier.fillMaxWidth().height(184.dp)) {
+              AsyncOrLocalImage(
+                localRes = gym.imageRes,
+                remoteUrl = gym.imageUrl,
+                contentDescription = gym.name,
+                modifier = Modifier.fillMaxSize(),
+              )
+              Box(
+                modifier =
+                  Modifier
+                    .fillMaxSize()
+                    .background(
+                      Brush.verticalGradient(
+                        colors =
+                          listOf(
+                            Color.Black.copy(alpha = 0.20f),
+                            Color.Transparent,
+                            Color(0xCC111316),
+                          ),
+                      ),
+                    ),
+              )
+              // Top-left Rating pill
+              PhotoOverlayPill(
+                text = "${gym.rating} (${gym.reviewsCount})",
+                leadingIcon = Icons.Filled.Star,
+                iconTint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+              )
+              // Top-right Open status pill
+              SuccessBadge(
+                text = gym.openUntil,
+                overPhoto = true,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+              )
+              // Bottom-left Distance pill
+              PhotoOverlayPill(
+                text = "${gym.distanceKm} км от вас",
+                leadingIcon = Icons.Outlined.LocationOn,
+                iconTint = MaterialTheme.colorScheme.primary,
+                mono = false,
+                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp),
+              )
+              // Bottom-right Hours pill
+              PhotoOverlayPill(
+                text = gym.hours,
+                modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+              )
+            }
+
             Column(
               modifier = Modifier.padding(16.dp),
-              verticalArrangement = Arrangement.spacedBy(12.dp),
+              verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-              Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Row(
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                  Icon(
-                    imageVector = Icons.Filled.Star,
-                    contentDescription = null,
-                    tint = UGymThemeDefaults.extendedColors.warning,
-                    modifier = Modifier.size(18.dp),
-                  )
-                  Text(
-                    text = gym.rating.toString(),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                  )
-                  Text(
-                    text = "(${gym.reviewsCount} ${strings.reviewsSuffix})",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  )
-                }
-                SuccessBadge(text = gym.openUntil)
-              }
-
               FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -132,7 +154,7 @@ fun GymDetailScreen(
                   Box(
                     modifier =
                       Modifier
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surfaceContainerLow)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                   ) {
@@ -154,7 +176,7 @@ fun GymDetailScreen(
                     val uri = Uri.parse("geo:0,0?q=${Uri.encode("${gym.name} ${gym.address} Душанбе")}")
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                   },
-                  modifier = Modifier.weight(1f).height(48.dp),
+                  modifier = Modifier.weight(1f).height(46.dp),
                   shape = RoundedCornerShape(12.dp),
                   border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                   colors =
@@ -177,8 +199,20 @@ fun GymDetailScreen(
                 }
 
                 OutlinedButton(
-                  onClick = {},
-                  modifier = Modifier.weight(1f).height(48.dp),
+                  onClick = {
+                    val shareIntent =
+                      Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(
+                          Intent.EXTRA_TEXT,
+                          "${gym.name} (${gym.branch}) — ${gym.address}, ${gym.hours}",
+                        )
+                      }
+                    runCatching {
+                      context.startActivity(Intent.createChooser(shareIntent, strings.shareButton))
+                    }
+                  },
+                  modifier = Modifier.weight(1f).height(46.dp),
                   shape = RoundedCornerShape(12.dp),
                   border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                   colors =
@@ -188,13 +222,13 @@ fun GymDetailScreen(
                     ),
                 ) {
                   Icon(
-                    imageVector = Icons.Outlined.Schedule,
+                    imageVector = Icons.Outlined.Share,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(17.dp),
                   )
                   Text(
-                    text = gym.hours,
+                    text = strings.shareButton,
                     style = MaterialTheme.typography.labelMedium,
                     maxLines = 1,
                     modifier = Modifier.padding(start = 6.dp),
@@ -218,26 +252,39 @@ fun GymDetailScreen(
 
       // Active Panel Content
       item {
-        val ext = UGymThemeDefaults.extendedColors
         AnimatedContent(targetState = selectedTab, label = "gym_detail_panel") { tab ->
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (tab) {
               0 ->
                 gym.tariffs.forEach { tariff ->
-                  UGymCard(modifier = Modifier.fillMaxWidth()) {
+                  val cardBorder =
+                    if (tariff.isPrimary) {
+                      MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+                    } else {
+                      MaterialTheme.colorScheme.outlineVariant
+                    }
+                  UGymCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    borderColor = cardBorder,
+                  ) {
                     Column(
                       modifier = Modifier.padding(16.dp),
                       verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                      Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top,
-                      ) {
-                        Column(
-                          modifier = Modifier.weight(1f).padding(end = 8.dp),
-                          verticalArrangement = Arrangement.spacedBy(2.dp),
+                      if (tariff.isPrimary) {
+                        Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          horizontalArrangement = Arrangement.SpaceBetween,
+                          verticalAlignment = Alignment.CenterVertically,
                         ) {
+                          AccentBadge(text = strings.popularBadge)
+                          Text(
+                            text = "${tariff.priceTjs} TJS",
+                            style = MonoTextStyles.medium,
+                            color = MaterialTheme.colorScheme.primary,
+                          )
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                           Text(
                             text = tariff.name,
                             style = MaterialTheme.typography.titleMedium,
@@ -249,52 +296,108 @@ fun GymDetailScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                           )
                         }
-                        Text(
-                          text = "${tariff.priceTjs} TJS",
-                          style = MonoTextStyles.medium,
-                          color = MaterialTheme.colorScheme.primary,
-                        )
+                      } else {
+                        Row(
+                          modifier = Modifier.fillMaxWidth(),
+                          horizontalArrangement = Arrangement.SpaceBetween,
+                          verticalAlignment = Alignment.Top,
+                        ) {
+                          Column(
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                          ) {
+                            Text(
+                              text = tariff.name,
+                              style = MaterialTheme.typography.titleMedium,
+                              color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                              text = tariff.subtitle,
+                              style = MaterialTheme.typography.bodySmall,
+                              color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                          }
+                          Text(
+                            text = "${tariff.priceTjs} TJS",
+                            style = MonoTextStyles.medium,
+                            color = MaterialTheme.colorScheme.primary,
+                          )
+                        }
                       }
 
                       if (!tariff.description.isNullOrBlank()) {
-                        Text(
-                          text = tariff.description,
-                          style = MaterialTheme.typography.bodySmall,
-                          color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Row(
+                          verticalAlignment = Alignment.Top,
+                          horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                          Icon(
+                            imageVector = Icons.Outlined.Payments,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 2.dp).size(16.dp),
+                          )
+                          Text(
+                            text = tariff.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          )
+                        }
                       }
 
-                      Button(
-                        onClick = { onSubmitTariffRequest(tariff.id) },
-                        enabled = !tariff.requested,
-                        modifier =
-                          Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .testTag("tariff_request_${tariff.id}"),
-                        shape = RoundedCornerShape(12.dp),
-                        colors =
-                          if (tariff.requested) {
-                            ButtonDefaults.buttonColors(
-                              disabledContainerColor = ext.successContainer,
-                              disabledContentColor = ext.onSuccessContainer,
-                            )
-                          } else {
-                            ButtonDefaults.buttonColors(
-                              containerColor = MaterialTheme.colorScheme.primary,
-                              contentColor = MaterialTheme.colorScheme.onPrimary,
-                            )
-                          },
-                      ) {
-                        Text(
-                          text =
+                      if (tariff.isPrimary || tariff.requested) {
+                        Button(
+                          onClick = { onSubmitTariffRequest(tariff.id) },
+                          enabled = !tariff.requested,
+                          modifier =
+                            Modifier
+                              .fillMaxWidth()
+                              .height(48.dp)
+                              .testTag("tariff_request_${tariff.id}"),
+                          shape = RoundedCornerShape(12.dp),
+                          colors =
                             if (tariff.requested) {
-                              strings.btnRequestCreated
+                              ButtonDefaults.buttonColors(
+                                disabledContainerColor = ext.successContainer,
+                                disabledContentColor = ext.onSuccessContainer,
+                              )
                             } else {
-                              strings.btnSubmitRequest
+                              ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                              )
                             },
-                          style = MaterialTheme.typography.labelLarge,
-                        )
+                        ) {
+                          Text(
+                            text =
+                              if (tariff.requested) {
+                                strings.btnRequestCreated
+                              } else {
+                                strings.btnSubmitRequest
+                              },
+                            style = MaterialTheme.typography.labelLarge,
+                          )
+                        }
+                      } else {
+                        OutlinedButton(
+                          onClick = { onSubmitTariffRequest(tariff.id) },
+                          modifier =
+                            Modifier
+                              .fillMaxWidth()
+                              .height(48.dp)
+                              .testTag("tariff_request_${tariff.id}"),
+                          shape = RoundedCornerShape(12.dp),
+                          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                          colors =
+                            ButtonDefaults.outlinedButtonColors(
+                              containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                              contentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        ) {
+                          Text(
+                            text = strings.btnSubmitRequest,
+                            style = MaterialTheme.typography.labelLarge,
+                          )
+                        }
                       }
                     }
                   }
@@ -384,7 +487,7 @@ fun GymDetailScreen(
                         Text(
                           text = "${review.rating} ★ · ${review.dateLabel}",
                           style = MonoTextStyles.small,
-                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          color = MaterialTheme.colorScheme.primary,
                         )
                       }
                       Text(

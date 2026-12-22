@@ -196,6 +196,7 @@ data class PublicGymDto(
   val photos: List<String> = emptyList(),
   @Json(name = "rating_avg") val ratingAvg: Double? = null,
   @Json(name = "reviews_count") val reviewsCount: Int = 0,
+  @Json(name = "min_price_minor") val minPriceMinor: Int? = null,
 )
 
 @JsonClass(generateAdapter = true)
@@ -213,6 +214,7 @@ data class PublicGymCardDto(
   val photos: List<String> = emptyList(),
   @Json(name = "rating_avg") val ratingAvg: Double? = null,
   @Json(name = "reviews_count") val reviewsCount: Int = 0,
+  @Json(name = "min_price_minor") val minPriceMinor: Int? = null,
   @Json(name = "membership_types") val membershipTypes: List<PublicMembershipTypeDto> = emptyList(),
 )
 
@@ -455,6 +457,10 @@ data class ExerciseDto(
   @Json(name = "is_platform") val isPlatform: Boolean = false,
   val name: String,
   @Json(name = "muscle_group") val muscleGroup: String,
+  val equipment: String? = null,
+  @Json(name = "image_url") val imageUrl: String? = null,
+  @Json(name = "default_sets") val defaultSets: Int? = null,
+  @Json(name = "default_reps") val defaultReps: Int? = null,
   val description: String? = null,
   @Json(name = "is_active") val isActive: Boolean = true,
 )
@@ -463,6 +469,7 @@ data class ExerciseDto(
 data class SaveExerciseRequestDto(
   val name: String,
   @Json(name = "muscle_group") val muscleGroup: String,
+  val equipment: String? = null,
   val description: String? = null,
 )
 
@@ -470,6 +477,7 @@ data class SaveExerciseRequestDto(
 data class UpdateExerciseRequestDto(
   val name: String,
   @Json(name = "muscle_group") val muscleGroup: String,
+  val equipment: String? = null,
   val description: String? = null,
   @Json(name = "is_active") val isActive: Boolean? = null,
 )
@@ -480,6 +488,8 @@ data class ExerciseRefDto(
   @Json(name = "public_id") val publicId: String,
   val name: String,
   @Json(name = "muscle_group") val muscleGroup: String,
+  val equipment: String? = null,
+  @Json(name = "image_url") val imageUrl: String? = null,
   @Json(name = "is_active") val isActive: Boolean = true,
 )
 

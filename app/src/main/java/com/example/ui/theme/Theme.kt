@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ripple.RippleAlpha
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -23,10 +22,16 @@ data class UGymExtendedColors(
   val onSuccess: Color,
   val successContainer: Color,
   val onSuccessContainer: Color,
+  val successBorder: Color,
   val warning: Color,
   val onWarning: Color,
   val warningContainer: Color,
   val onWarningContainer: Color,
+  val warningBorder: Color,
+  val accentSoftBg: Color,
+  val accentSoftBorder: Color,
+  val accentIconBg: Color,
+  val photoOverlayBg: Color,
   val isDark: Boolean,
 )
 
@@ -36,27 +41,39 @@ private val LightExtendedColors =
     onSuccess = OnSuccess,
     successContainer = SuccessContainer,
     onSuccessContainer = OnSuccessContainer,
+    successBorder = Success.copy(alpha = 0.28f),
     warning = Warning,
     onWarning = OnWarning,
     warningContainer = WarningContainer,
     onWarningContainer = OnWarningContainer,
+    warningBorder = Warning.copy(alpha = 0.30f),
+    accentSoftBg = Color(0x14D64550),
+    accentSoftBorder = Color(0x4DD64550),
+    accentIconBg = Color(0x1FD64550),
+    photoOverlayBg = Color(0xCC111316),
     isDark = false,
   )
 
 private val DarkExtendedColors =
   UGymExtendedColors(
-    success = Color(0xFF3E8E63),
-    onSuccess = Color(0xFFFFFFFF),
-    successContainer = Color(0xFF1D382B),
-    onSuccessContainer = Color(0xFFCDE8D8),
-    warning = Color(0xFFB8833D),
-    onWarning = Color(0xFFFFFFFF),
-    warningContainer = Color(0xFF3B2E1E),
-    onWarningContainer = Color(0xFFF0D9B8),
+    success = DarkSuccess,
+    onSuccess = DarkOnSuccess,
+    successContainer = Color(0x1A6DD59B),
+    onSuccessContainer = DarkSuccess,
+    successBorder = Color(0x4D6DD59B),
+    warning = DarkWarning,
+    onWarning = DarkOnWarning,
+    warningContainer = Color(0x1AF3B867),
+    onWarningContainer = DarkWarning,
+    warningBorder = Color(0x4DF3B867),
+    accentSoftBg = Color(0x1AE65A65),
+    accentSoftBorder = Color(0x59E65A65),
+    accentIconBg = Color(0xFF36191D),
+    photoOverlayBg = Color(0xBF000000),
     isDark = true,
   )
 
-val LocalUGymColors = staticCompositionLocalOf { LightExtendedColors }
+val LocalUGymColors = staticCompositionLocalOf { DarkExtendedColors }
 
 private val UGymLightColorScheme =
   lightColorScheme(
@@ -151,7 +168,7 @@ object UGymThemeDefaults {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UGymTheme(
-  darkTheme: Boolean = isSystemInDarkTheme(),
+  darkTheme: Boolean = true,
   content: @Composable () -> Unit,
 ) {
   val colorScheme = if (darkTheme) UGymDarkColorScheme else UGymLightColorScheme
@@ -164,7 +181,7 @@ fun UGymTheme(
           draggedAlpha = 0.08f,
           focusedAlpha = 0.08f,
           hoveredAlpha = 0.06f,
-          pressedAlpha = 0.08f,
+          pressedAlpha = 0.10f,
         ),
     )
 

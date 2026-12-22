@@ -27,6 +27,8 @@ data class MembershipPass(
   val remainingPrimaryValue: String,
   val remainingLabelType: PassLimitType,
   val isHeroDark: Boolean,
+  val progressFraction: Float = 0.55f,
+  val shortLabel: String = gymName.substringBefore(" "),
   @DrawableRes val imageRes: Int? = null,
   val imageUrl: String? = null,
 )
@@ -94,6 +96,7 @@ enum class GymFilterTag {
   SHOWER,
   PARKING,
   GROUP,
+  SAUNA,
 }
 
 data class GymTariff(
@@ -155,8 +158,13 @@ data class WorkoutExercise(
   val completedSets: List<WorkoutSet>,
   val backendExerciseId: Int? = null,
   val muscleGroup: String = "chest",
+  val equipment: String? = null,
   val description: String? = null,
   val isPlatform: Boolean = false,
+  val restSeconds: Int = 90,
+  val repsLabel: String? = null,
+  @DrawableRes val imageRes: Int? = null,
+  val imageUrl: String? = null,
   val todaySets: Int = completedSets.size,
   val todayReps: Int = defaultReps,
 )
@@ -186,7 +194,7 @@ data class WorkoutPlan(
   val isPrimary: Boolean = false,
 ) {
   val totalTargetSets: Int get() = exercises.sumOf { it.targetSets }
-  val totalLoggedSetsToday: Int get() = exercises.sumOf { it.todaySets }
+  val totalLoggedSetsToday: Int get() = exercises.sumOf { it.completedSets.size.coerceAtLeast(it.todaySets) }
   val scheduleDaysLabel: String get() = scheduleDays.joinToString(", ")
 }
 

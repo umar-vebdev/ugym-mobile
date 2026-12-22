@@ -8,6 +8,7 @@ object UGymRoutes {
   const val CHECK_IN = "check_in"
   const val DIARY = "diary"
   const val LIVE_WORKOUT = "live_workout"
+  const val EXERCISE_CATALOG = "exercise_catalog"
   const val PROFILE = "profile"
   const val VISITS = "visits"
 

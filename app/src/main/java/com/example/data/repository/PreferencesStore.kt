@@ -27,8 +27,9 @@ class PreferencesStore(private val context: Context) {
   val pushEnabledFlow: Flow<Boolean> =
     context.ugymDataStore.data.map { prefs -> prefs[keyPushEnabled] ?: true }
 
+  // Dark-first Figma uGym theme
   val darkThemeFlow: Flow<Boolean> =
-    context.ugymDataStore.data.map { prefs -> prefs[keyDarkTheme] ?: false }
+    context.ugymDataStore.data.map { prefs -> prefs[keyDarkTheme] ?: true }
 
   val authTokenFlow: Flow<String?> =
     context.ugymDataStore.data.map { prefs -> prefs[keyAuthToken] }

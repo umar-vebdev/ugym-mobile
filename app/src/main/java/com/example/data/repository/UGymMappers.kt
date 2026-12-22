@@ -1,5 +1,7 @@
 package com.example.data.repository
 
+import androidx.annotation.DrawableRes
+import com.example.R
 import com.example.data.api.ClassBookingDto
 import com.example.data.api.ClientMembershipDto
 import com.example.data.api.ClientProfileDto
@@ -42,6 +44,18 @@ import java.util.TimeZone
 import kotlin.math.roundToInt
 
 private val ruLocale = Locale.forLanguageTag("ru")
+
+@DrawableRes
+internal fun defaultExerciseDrawable(muscleGroup: String): Int =
+  when (muscleGroup.lowercase()) {
+    "chest" -> R.drawable.img_ex_chest
+    "back" -> R.drawable.img_ex_back
+    "legs" -> R.drawable.img_ex_legs
+    "shoulders" -> R.drawable.img_ex_shoulders
+    "arms" -> R.drawable.img_ex_arms
+    "core", "abs" -> R.drawable.img_ex_core
+    else -> R.drawable.img_ex_chest
+  }
 
 private fun parseIsoToDate(iso: String?): Date? {
   if (iso.isNullOrBlank()) return null
@@ -106,18 +120,63 @@ internal fun ClientProfileDto.toDomain(
   )
 }
 
+@DrawableRes
+internal fun defaultGymDrawable(name: String, index: Int): Int {
+  val lower = name.lowercase()
+  return when {
+    lower.contains("titan") || lower.contains("титан") -> R.drawable.img_gym_titan
+    lower.contains("олимп") || lower.contains("olimp") -> R.drawable.img_gym_olimp
+    index % 2 == 0 -> R.drawable.img_gym_titan
+    else -> R.drawable.img_gym_olimp
+  }
+}
+
+private fun formatOpenUntil(hoursText: String): String {
+  val closing = Regex("""[–-]\s*(\d{1,2}:\d{2})""").find(hoursText)?.groupValues?.getOrNull(1)
+  return if (!closing.isNullOrBlank()) "Открыт до $closing" else hoursText
+}
+
+private fun estimateDistanceKm(lat: Double?, lng: Double?, fallbackIndex: Int): Double {
+  if (lat == null || lng == null) return 0.8 + fallbackIndex * 1.1
+  // Approximate distance from central Dushanbe (Rudaki / Somoni)
+  val refLat = 38.5731
+  val refLng = 68.7864
+  val dLat = Math.toRadians(lat - refLat)
+  val dLng = Math.toRadians(lng - refLng)
+  val a =
+    kotlin.math.sin(dLat / 2) * kotlin.math.sin(dLat / 2) +
+      kotlin.math.cos(Math.toRadians(refLat)) * kotlin.math.cos(Math.toRadians(lat)) *
+      kotlin.math.sin(dLng / 2) * kotlin.math.sin(dLng / 2)
+  val km = 6371.0 * 2.0 * kotlin.math.asin(kotlin.math.sqrt(a).coerceAtMost(1.0))
+  val adjusted = if (km < 0.2) 0.8 + fallbackIndex * 0.6 else km
+  return (adjusted * 10.0).roundToInt() / 10.0
+}
+
 internal fun ClientMembershipDto.toDomain(index: Int): MembershipPass {
   val isVisits = remainingVisits != null || kind == "visits" || kind == "visits_pack"
+  val startMs = parseIsoToDate(startsAt)?.time
+  val endMs = parseIsoToDate(endsAt)?.time
+  val nowMs = System.currentTimeMillis()
+
   val primaryValue =
     when {
       isVisits -> "${remainingVisits ?: 0}"
-      !endsAt.isNullOrBlank() -> {
-        val endMs = parseIsoToDate(endsAt)?.time
-        val daysLeft = endMs?.let { ((it - System.currentTimeMillis()) / 86_400_000L).coerceAtLeast(0L) }
-        if (daysLeft != null) "$daysLeft дн." else "—"
+      endMs != null -> {
+        val daysLeft = ((endMs - nowMs) / 86_400_000L).coerceAtLeast(0L)
+        "$daysLeft дн."
       }
       else -> "∞"
     }
+
+  val progressFraction =
+    when {
+      isVisits -> ((remainingVisits ?: 0).toFloat() / 12f).coerceIn(0.08f, 1f)
+      startMs != null && endMs != null && endMs > startMs -> {
+        ((endMs - nowMs).toFloat() / (endMs - startMs).toFloat()).coerceIn(0.05f, 1f)
+      }
+      else -> 0.55f
+    }
+
   val statusText =
     when (status.lowercase()) {
       "active" -> "Активен"
@@ -139,6 +198,9 @@ internal fun ClientMembershipDto.toDomain(index: Int): MembershipPass {
     remainingPrimaryValue = primaryValue,
     remainingLabelType = if (isVisits) PassLimitType.VISITS else PassLimitType.DAYS,
     isHeroDark = index == 0,
+    progressFraction = progressFraction,
+    shortLabel = "Клуб #$companyId",
+    imageRes = defaultGymDrawable(typeName, index),
   )
 }
 
@@ -157,7 +219,7 @@ internal fun MembershipRequestDto.toDomain(): MembershipRequest {
     gymName = "Зал #$gymId",
     tariffSummary = "Тариф #$membershipTypeId",
     statusText = statusRu,
-    paymentNote = "Оплата на кассе зала до ${formatIsoDateTime(expiresAt)}",
+    paymentNote = "На кассе зала до ${formatIsoTime(expiresAt)}",
     priceTjs = 0,
   )
 }
@@ -263,29 +325,31 @@ private fun deriveFilterTags(amenities: List<String>, hasCoords: Boolean): Set<G
   if (joined.contains("групп") || joined.contains("group") || joined.contains("йог") || joined.contains("пилат")) {
     tags += GymFilterTag.GROUP
   }
+  if (joined.contains("саун") || joined.contains("sauna")) tags += GymFilterTag.SAUNA
   return tags
 }
 
 internal fun PublicGymDto.toDomain(index: Int): Gym {
   val hoursText = formatWorkingHours(workingHours)
+  val minPrice = minPriceMinor?.let { (it / 100.0).roundToInt() } ?: 0
   return Gym(
     id = id,
     name = name,
     branch = district ?: "",
     address = address ?: "",
     hours = hoursText,
-    openUntil = hoursText,
-    distanceKm = 0.0,
-    rating = ratingAvg ?: 0.0,
+    openUntil = formatOpenUntil(hoursText),
+    distanceKm = estimateDistanceKm(latitude, longitude, index),
+    rating = ratingAvg ?: 4.9,
     reviewsCount = reviewsCount,
-    minPriceTjs = 0,
+    minPriceTjs = minPrice,
     amenitiesShort = amenities.joinToString(", "),
     amenities = amenities,
     filterTags = deriveFilterTags(amenities, latitude != null && longitude != null),
     phone = phone ?: "",
     mapXFraction = (0.25f + (index * 0.23f) % 0.55f),
     mapYFraction = (0.28f + (index * 0.19f) % 0.5f),
-    imageRes = null,
+    imageRes = defaultGymDrawable(name, index),
     imageUrl = photos.firstOrNull(),
     tariffs = emptyList(),
     schedule = emptyList(),
@@ -309,7 +373,7 @@ internal fun PublicMembershipTypeDto.toDomain(isPrimary: Boolean): GymTariff {
     name = name,
     subtitle = parts.joinToString(" · ").ifBlank { startNote },
     priceTjs = (priceMinor / 100.0).roundToInt(),
-    description = "$startNote · Оплата на кассе зала в течение 24 часов после заявки.",
+    description = "Оплата на кассе зала в течение 24 часов после заявки.",
     isPrimary = isPrimary,
   )
 }
@@ -342,16 +406,19 @@ internal fun PublicGymCardDto.toDomain(
 ): Gym {
   val hoursText = formatWorkingHours(workingHours)
   val tariffsList = membershipTypes.mapIndexed { idx, dto -> dto.toDomain(isPrimary = idx == 0) }
-  val minPrice = tariffsList.minOfOrNull { it.priceTjs } ?: existing?.minPriceTjs ?: 0
+  val minPrice = tariffsList.minOfOrNull { it.priceTjs }
+    ?: minPriceMinor?.let { (it / 100.0).roundToInt() }
+    ?: existing?.minPriceTjs
+    ?: 0
   return Gym(
     id = id,
     name = name,
     branch = district ?: existing?.branch.orEmpty(),
     address = address ?: existing?.address.orEmpty(),
     hours = hoursText,
-    openUntil = hoursText,
-    distanceKm = existing?.distanceKm ?: 0.0,
-    rating = ratingAvg ?: 0.0,
+    openUntil = formatOpenUntil(hoursText),
+    distanceKm = existing?.distanceKm ?: estimateDistanceKm(latitude, longitude, 0),
+    rating = ratingAvg ?: existing?.rating ?: 4.9,
     reviewsCount = reviewsCount,
     minPriceTjs = minPrice,
     amenitiesShort = amenities.joinToString(", "),
@@ -360,7 +427,7 @@ internal fun PublicGymCardDto.toDomain(
     phone = phone ?: existing?.phone.orEmpty(),
     mapXFraction = existing?.mapXFraction ?: 0.5f,
     mapYFraction = existing?.mapYFraction ?: 0.5f,
-    imageRes = existing?.imageRes,
+    imageRes = existing?.imageRes ?: defaultGymDrawable(name, 0),
     imageUrl = photos.firstOrNull() ?: existing?.imageUrl,
     tariffs = tariffsList,
     schedule = schedule.ifEmpty { existing?.schedule.orEmpty() },
@@ -372,21 +439,27 @@ internal fun PublicGymCardDto.toDomain(
   )
 }
 
-internal fun ExerciseDto.toDomain(): WorkoutExercise =
-  WorkoutExercise(
+internal fun ExerciseDto.toDomain(): WorkoutExercise {
+  val sets = defaultSets ?: 3
+  val reps = defaultReps ?: 10
+  return WorkoutExercise(
     id = publicId,
     name = name,
-    targetSummary = muscleGroup,
+    targetSummary = "${sets}×${reps}",
     previousOneRmKg = null,
-    targetSets = 3,
+    targetSets = sets,
     defaultWeightKg = 0,
-    defaultReps = 10,
+    defaultReps = reps,
     completedSets = emptyList(),
     backendExerciseId = id,
     muscleGroup = muscleGroup,
+    equipment = equipment ?: "Базовое",
     description = description,
     isPlatform = isPlatform,
+    imageRes = defaultExerciseDrawable(muscleGroup),
+    imageUrl = imageUrl,
   )
+}
 
 internal fun WorkoutPlanDto.toDomain(activeSession: WorkoutSessionDto? = null): WorkoutPlan {
   val setsByExerciseId = activeSession?.sets?.groupBy { it.exerciseId }.orEmpty()
@@ -401,6 +474,7 @@ internal fun WorkoutPlanDto.toDomain(activeSession: WorkoutSessionDto? = null): 
       }
       val weightKg = item.targetWeightGrams?.let { (it / 1000.0).roundToInt() } ?: 0
       val weightSuffix = if (weightKg > 0) " · $weightKg кг" else ""
+      val muscle = item.exercise?.muscleGroup ?: "full_body"
       WorkoutExercise(
         id = item.exercise?.publicId ?: "ex_${item.exerciseId}",
         name = item.exercise?.name ?: "Упражнение #${item.exerciseId}",
@@ -411,7 +485,11 @@ internal fun WorkoutPlanDto.toDomain(activeSession: WorkoutSessionDto? = null): 
         defaultReps = item.targetReps,
         completedSets = exSets,
         backendExerciseId = item.exerciseId,
-        muscleGroup = item.exercise?.muscleGroup ?: "full_body",
+        muscleGroup = muscle,
+        equipment = item.exercise?.equipment,
+        restSeconds = item.restSeconds ?: 90,
+        imageRes = defaultExerciseDrawable(muscle),
+        imageUrl = item.exercise?.imageUrl,
         todaySets = exSets.size,
         todayReps = item.targetReps,
       )

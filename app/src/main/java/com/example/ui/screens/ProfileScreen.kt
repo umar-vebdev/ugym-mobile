@@ -24,12 +24,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
-import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -60,6 +60,7 @@ import com.example.ui.components.WarningBadge
 import com.example.ui.components.initialsFor
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
+import com.example.ui.theme.UGymThemeDefaults
 import com.example.ui.viewmodel.UGymUiState
 
 @Composable
@@ -77,6 +78,7 @@ fun ProfileScreen(
   onLogout: () -> Unit,
   onDeleteAccount: () -> Unit,
 ) {
+  val ext = UGymThemeDefaults.extendedColors
   var showLogoutDialog by remember { mutableStateOf(false) }
   var showDeleteDialog by remember { mutableStateOf(false) }
   var showEditDialog by remember { mutableStateOf(false) }
@@ -168,7 +170,7 @@ fun ProfileScreen(
             onValueChange = { draftName = it },
             label = { Text(strings.labelFullName) },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().testTag("edit_profile_name_input"),
           )
           OutlinedTextField(
@@ -176,7 +178,7 @@ fun ProfileScreen(
             onValueChange = { draftPhone = it },
             label = { Text("Телефон") },
             singleLine = true,
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().testTag("edit_profile_phone_input"),
           )
         }
@@ -229,9 +231,9 @@ fun ProfileScreen(
           top = contentPadding.calculateTopPadding() + 16.dp,
           bottom = contentPadding.calculateBottomPadding() + 28.dp,
         ),
-      verticalArrangement = Arrangement.spacedBy(18.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      // User Identity & Edit Card
+      // User Identity & Edit Card (Figma 21:930)
       item {
         UGymCard(modifier = Modifier.fillMaxWidth()) {
           Column(
@@ -243,45 +245,22 @@ fun ProfileScreen(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-              Box(
-                modifier = Modifier.size(66.dp),
-                contentAlignment = Alignment.Center,
-              ) {
-                AsyncOrLocalImage(
-                  localRes = state.user.avatarRes,
-                  remoteUrl = state.user.avatarUrl,
-                  contentDescription = state.user.fullName,
-                  fallbackInitials = initialsFor(state.user.fullName),
-                  modifier =
-                    Modifier
-                      .size(64.dp)
-                      .clip(CircleShape)
-                      .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                      .clickable(onClick = openPhotoPicker)
-                      .testTag("profile_avatar_edit_button"),
-                )
-                Box(
-                  modifier =
-                    Modifier
-                      .align(Alignment.BottomEnd)
-                      .size(24.dp)
-                      .clip(CircleShape)
-                      .background(MaterialTheme.colorScheme.primary)
-                      .border(2.dp, MaterialTheme.colorScheme.surfaceContainerLowest, CircleShape)
-                      .clickable(onClick = openPhotoPicker),
-                  contentAlignment = Alignment.Center,
-                ) {
-                  Icon(
-                    imageVector = Icons.Outlined.PhotoCamera,
-                    contentDescription = "Изменить фото",
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(13.dp),
-                  )
-                }
-              }
+              AsyncOrLocalImage(
+                localRes = state.user.avatarRes,
+                remoteUrl = state.user.avatarUrl,
+                contentDescription = state.user.fullName,
+                fallbackInitials = initialsFor(state.user.fullName),
+                modifier =
+                  Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    .clickable(onClick = openPhotoPicker)
+                    .testTag("profile_avatar_edit_button"),
+              )
               Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
               ) {
                 Text(
                   text = state.user.fullName,
@@ -296,7 +275,7 @@ fun ProfileScreen(
                 if (state.user.emailVerified) {
                   SuccessBadge(
                     text = strings.emailVerified,
-                    leadingIcon = Icons.Filled.Verified,
+                    leadingIcon = Icons.Outlined.Verified,
                   )
                 } else {
                   WarningBadge(text = strings.emailUnverified)
@@ -334,7 +313,7 @@ fun ProfileScreen(
         }
       }
 
-      // Settings & Preferences Card
+      // Settings Card with Dark Crimson Icon Badges (Figma 21:930)
       item {
         UGymCard(modifier = Modifier.fillMaxWidth()) {
           Column {
@@ -347,13 +326,22 @@ fun ProfileScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
               ) {
-                Icon(
-                  imageVector = Icons.Outlined.Language,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.size(20.dp),
-                )
-                Column {
+                Box(
+                  modifier =
+                    Modifier
+                      .size(38.dp)
+                      .clip(RoundedCornerShape(10.dp))
+                      .background(ext.accentIconBg),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Icon(
+                    imageVector = Icons.Outlined.Language,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(19.dp),
+                  )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                   Text(
                     text = strings.prefLanguage,
                     style = MaterialTheme.typography.titleMedium,
@@ -384,13 +372,22 @@ fun ProfileScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
               ) {
-                Icon(
-                  imageVector = Icons.Outlined.NotificationsActive,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.size(20.dp),
-                )
-                Column {
+                Box(
+                  modifier =
+                    Modifier
+                      .size(38.dp)
+                      .clip(RoundedCornerShape(10.dp))
+                      .background(ext.accentIconBg),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Icon(
+                    imageVector = Icons.Outlined.NotificationsActive,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(19.dp),
+                  )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                   Text(
                     text = strings.prefPush,
                     style = MaterialTheme.typography.titleMedium,
@@ -410,6 +407,9 @@ fun ProfileScreen(
                   SwitchDefaults.colors(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                   ),
                 modifier = Modifier.testTag("push_notifications_switch"),
               )
@@ -418,13 +418,13 @@ fun ProfileScreen(
         }
       }
 
-      // Account Actions
+      // Account Actions (Figma 21:930)
       item {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           OutlinedButton(
             onClick = { showLogoutDialog = true },
             modifier = Modifier.fillMaxWidth().height(50.dp).testTag("logout_button"),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             colors =
               ButtonDefaults.outlinedButtonColors(
@@ -435,7 +435,7 @@ fun ProfileScreen(
             Icon(
               imageVector = Icons.AutoMirrored.Filled.Logout,
               contentDescription = null,
-              modifier = Modifier.size(20.dp),
+              modifier = Modifier.size(19.dp),
             )
             Text(
               text = strings.btnLogout,
@@ -446,7 +446,7 @@ fun ProfileScreen(
 
           TextButton(
             onClick = { showDeleteDialog = true },
-            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("delete_account_button"),
+            modifier = Modifier.fillMaxWidth().height(46.dp).testTag("delete_account_button"),
             colors =
               ButtonDefaults.textButtonColors(
                 contentColor = MaterialTheme.colorScheme.error,

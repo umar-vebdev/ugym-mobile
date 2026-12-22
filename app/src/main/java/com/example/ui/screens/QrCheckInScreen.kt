@@ -7,8 +7,10 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,13 +25,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,8 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.DynamicQrMatrixCanvas
@@ -61,6 +66,8 @@ fun QrCheckInScreen(
   strings: UGymStrings,
   contentPadding: PaddingValues,
   initialTab: Int = 0,
+  onSelectPass: (Int) -> Unit = {},
+  onRefreshQr: () -> Unit = {},
   onOpenHistory: () -> Unit,
   onSimulateScanCheckIn: () -> Unit,
   onDismissCheckInBanner: () -> Unit,
@@ -78,10 +85,10 @@ fun QrCheckInScreen(
         PaddingValues(
           start = 16.dp,
           end = 16.dp,
-          top = contentPadding.calculateTopPadding() + 16.dp,
+          top = contentPadding.calculateTopPadding() + 14.dp,
           bottom = contentPadding.calculateBottomPadding() + 28.dp,
         ),
-      verticalArrangement = Arrangement.spacedBy(20.dp),
+      verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
       // Mode Switcher
       item {
@@ -92,7 +99,7 @@ fun QrCheckInScreen(
             selectedTab = it
             if (it == 0) onDismissCheckInBanner()
           },
-          useBorderedTrack = false,
+          useBorderedTrack = true,
         )
       }
 
@@ -104,11 +111,54 @@ fun QrCheckInScreen(
               verticalArrangement = Arrangement.spacedBy(16.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+              // Gym Pass Selector Pills (Figma 21:454: Titan Fitness | Олимп Парк)
+              if (state.passes.size > 1) {
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  state.passes.forEachIndexed { idx, pass ->
+                    val selected = idx == state.selectedPassIndex
+                    Surface(
+                      modifier =
+                        Modifier
+                          .clip(CircleShape)
+                          .clickable(role = Role.Tab) { onSelectPass(idx) },
+                      shape = CircleShape,
+                      color =
+                        if (selected) {
+                          MaterialTheme.colorScheme.primary
+                        } else {
+                          MaterialTheme.colorScheme.surfaceContainerLowest
+                        },
+                      border =
+                        if (selected) {
+                          null
+                        } else {
+                          BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                        },
+                    ) {
+                      Text(
+                        text = pass.gymName,
+                        style = MaterialTheme.typography.labelMedium,
+                        color =
+                          if (selected) {
+                            MaterialTheme.colorScheme.onPrimary
+                          } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                          },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                      )
+                    }
+                  }
+                }
+              }
+
               UGymCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                   modifier = Modifier.fillMaxWidth().padding(20.dp),
                   horizontalAlignment = Alignment.CenterHorizontally,
-                  verticalArrangement = Arrangement.spacedBy(16.dp),
+                  verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                   Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -117,7 +167,7 @@ fun QrCheckInScreen(
                   ) {
                     Column(
                       modifier = Modifier.weight(1f).padding(end = 8.dp),
-                      verticalArrangement = Arrangement.spacedBy(2.dp),
+                      verticalArrangement = Arrangement.spacedBy(3.dp),
                     ) {
                       Text(
                         text =
@@ -143,28 +193,29 @@ fun QrCheckInScreen(
                     SuccessBadge(text = strings.statusActive)
                   }
 
-                  // Crisp High-Contrast QR Matrix (always white paper + dark modules for scanner reliability)
+                  // High-Contrast Dark QR Frame matching Figma 21:454
                   Box(
                     modifier =
                       Modifier
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White)
+                        .background(MaterialTheme.colorScheme.surface)
                         .border(
                           1.dp,
                           MaterialTheme.colorScheme.outlineVariant,
                           RoundedCornerShape(16.dp),
                         )
-                        .padding(16.dp),
+                        .padding(18.dp),
                     contentAlignment = Alignment.Center,
                   ) {
                     DynamicQrMatrixCanvas(
                       seed = state.qrCycleSeed,
                       payload = state.qrToken,
-                      modifier = Modifier.size(180.dp).testTag("dynamic_qr_canvas"),
+                      foregroundColor = MaterialTheme.colorScheme.onSurface,
+                      modifier = Modifier.size(192.dp).testTag("dynamic_qr_canvas"),
                     )
                   }
 
-                  // Countdown & Progress Bar
+                  // Countdown & Coral Progress Bar
                   Column(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -191,7 +242,7 @@ fun QrCheckInScreen(
                         Modifier
                           .fillMaxWidth()
                           .height(6.dp)
-                          .clip(RoundedCornerShape(999.dp))
+                          .clip(CircleShape)
                           .background(MaterialTheme.colorScheme.surfaceContainer),
                     ) {
                       Box(
@@ -199,10 +250,35 @@ fun QrCheckInScreen(
                           Modifier
                             .fillMaxHeight()
                             .fillMaxWidth(fraction)
-                            .clip(RoundedCornerShape(999.dp))
+                            .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.primary),
                       )
                     }
+                  }
+
+                  // Refresh Code Button (Figma 21:454)
+                  OutlinedButton(
+                    onClick = onRefreshQr,
+                    modifier = Modifier.fillMaxWidth().height(46.dp).testTag("qr_refresh_button"),
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    colors =
+                      ButtonDefaults.outlinedButtonColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                      ),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Outlined.Refresh,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.primary,
+                      modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                      text = strings.qrRefreshButton,
+                      style = MaterialTheme.typography.labelLarge,
+                      modifier = Modifier.padding(start = 8.dp),
+                    )
                   }
                 }
               }
@@ -212,7 +288,7 @@ fun QrCheckInScreen(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 8.dp),
+                modifier = Modifier.padding(horizontal = 12.dp),
               )
             }
           } else {
@@ -248,11 +324,7 @@ private fun GymScannerViewfinderPanel(
     )
 
   Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-    Surface(
-      modifier = Modifier.fillMaxWidth(),
-      shape = RoundedCornerShape(16.dp),
-      color = Color(0xFF1D2330),
-    ) {
+    UGymCard(modifier = Modifier.fillMaxWidth()) {
       Column(
         modifier = Modifier.fillMaxWidth().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -263,9 +335,10 @@ private fun GymScannerViewfinderPanel(
             Modifier
               .size(192.dp)
               .clip(RoundedCornerShape(16.dp))
+              .background(MaterialTheme.colorScheme.surface)
               .border(
                 width = 2.dp,
-                color = MaterialTheme.colorScheme.inversePrimary,
+                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f),
                 shape = RoundedCornerShape(16.dp),
               ),
           contentAlignment = Alignment.Center,
@@ -273,7 +346,7 @@ private fun GymScannerViewfinderPanel(
           Icon(
             imageVector = Icons.Outlined.QrCodeScanner,
             contentDescription = strings.tabScanner,
-            tint = MaterialTheme.colorScheme.inversePrimary.copy(alpha = 0.85f),
+            tint = MaterialTheme.colorScheme.primary.copy(alpha = 0.85f),
             modifier = Modifier.size(48.dp),
           )
           Box(
@@ -283,14 +356,14 @@ private fun GymScannerViewfinderPanel(
                 .offset(y = lineOffset.dp)
                 .fillMaxWidth(0.84f)
                 .height(2.dp)
-                .background(MaterialTheme.colorScheme.inversePrimary),
+                .background(MaterialTheme.colorScheme.primary),
           )
         }
 
         Text(
           text = strings.scannerHint,
           style = MaterialTheme.typography.bodyMedium,
-          color = Color(0xFFECEFF4),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Center,
         )
 
@@ -299,10 +372,10 @@ private fun GymScannerViewfinderPanel(
           shape = RoundedCornerShape(12.dp),
           colors =
             ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.primaryContainer,
-              contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+              containerColor = MaterialTheme.colorScheme.primary,
+              contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
-          modifier = Modifier.height(48.dp).testTag("simulate_qr_checkin_button"),
+          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("simulate_qr_checkin_button"),
         ) {
           Text(
             text = strings.scannerSimulateBtn,

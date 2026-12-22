@@ -80,6 +80,7 @@ fun UGymTopBar(
   modifier: Modifier = Modifier,
   subtitle: String? = null,
   subtitleAbove: Boolean = false,
+  subtitleColor: Color? = null,
   leading: (@Composable () -> Unit)? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -117,7 +118,7 @@ fun UGymTopBar(
                 Text(
                   text = subtitle,
                   style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
@@ -133,7 +134,7 @@ fun UGymTopBar(
                 Text(
                   text = subtitle,
                   style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
@@ -142,7 +143,7 @@ fun UGymTopBar(
           }
           Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             content = actions,
           )
         }
@@ -221,6 +222,8 @@ fun UGymNotificationsSheet(
 @Composable
 fun UGymCard(
   modifier: Modifier = Modifier,
+  borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+  containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
   onClick: (() -> Unit)? = null,
   content: @Composable () -> Unit,
 ) {
@@ -234,8 +237,8 @@ fun UGymCard(
   Surface(
     modifier = modifier.clip(shape).then(clickModifier),
     shape = shape,
-    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    color = containerColor,
+    border = BorderStroke(1.dp, borderColor),
     content = content,
   )
 }
@@ -246,19 +249,19 @@ fun StatusPill(
   containerColor: Color,
   contentColor: Color,
   modifier: Modifier = Modifier,
-  borderColor: Color = contentColor.copy(alpha = 0.22f),
-  dotColor: Color? = contentColor,
+  borderColor: Color = contentColor.copy(alpha = 0.30f),
+  dotColor: Color? = null,
   leadingIcon: ImageVector? = null,
 ) {
   Row(
     modifier =
       modifier
-        .clip(RoundedCornerShape(10.dp))
+        .clip(CircleShape)
         .background(containerColor)
-        .border(1.dp, borderColor, RoundedCornerShape(10.dp))
-        .padding(horizontal = 9.dp, vertical = 4.dp),
+        .border(1.dp, borderColor, CircleShape)
+        .padding(horizontal = 10.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
-    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    horizontalArrangement = Arrangement.spacedBy(5.dp),
   ) {
     if (leadingIcon != null) {
       Icon(
@@ -294,20 +297,15 @@ fun SuccessBadge(
   overPhoto: Boolean = false,
 ) {
   val ext = UGymThemeDefaults.extendedColors
-  val accent = if (ext.isDark) Color(0xFF75BF95) else Color(0xFF1F6E43)
-  val dot = if (ext.isDark) Color(0xFF56B881) else Color(0xFF228B52)
-  val bg =
-    if (overPhoto) {
-      MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.90f)
-    } else {
-      accent.copy(alpha = if (ext.isDark) 0.13f else 0.10f)
-    }
+  val accent = ext.success
+  val bg = if (overPhoto) ext.photoOverlayBg else ext.successContainer
+  val border = if (overPhoto) accent.copy(alpha = 0.45f) else ext.successBorder
   StatusPill(
     text = text,
     containerColor = bg,
     contentColor = accent,
-    borderColor = accent.copy(alpha = if (ext.isDark) 0.26f else 0.22f),
-    dotColor = dot,
+    borderColor = border,
+    dotColor = null,
     modifier = modifier,
     leadingIcon = leadingIcon,
   )
@@ -320,17 +318,70 @@ fun WarningBadge(
   leadingIcon: ImageVector? = null,
 ) {
   val ext = UGymThemeDefaults.extendedColors
-  val accent = if (ext.isDark) Color(0xFFDCAE68) else Color(0xFF9A5B13)
-  val dot = if (ext.isDark) Color(0xFFD9A354) else Color(0xFFC27418)
   StatusPill(
     text = text,
-    containerColor = accent.copy(alpha = if (ext.isDark) 0.13f else 0.10f),
-    contentColor = accent,
-    borderColor = accent.copy(alpha = if (ext.isDark) 0.26f else 0.22f),
-    dotColor = dot,
+    containerColor = ext.warningContainer,
+    contentColor = ext.warning,
+    borderColor = ext.warningBorder,
+    dotColor = null,
     modifier = modifier,
     leadingIcon = leadingIcon,
   )
+}
+
+@Composable
+fun AccentBadge(
+  text: String,
+  modifier: Modifier = Modifier,
+  leadingIcon: ImageVector? = null,
+) {
+  val ext = UGymThemeDefaults.extendedColors
+  StatusPill(
+    text = text,
+    containerColor = if (ext.isDark) Color(0x0AFFFFFF) else ext.accentSoftBg,
+    contentColor = MaterialTheme.colorScheme.primary,
+    borderColor = ext.accentSoftBorder,
+    dotColor = null,
+    modifier = modifier,
+    leadingIcon = leadingIcon,
+  )
+}
+
+@Composable
+fun PhotoOverlayPill(
+  text: String,
+  modifier: Modifier = Modifier,
+  leadingIcon: ImageVector? = null,
+  iconTint: Color = MaterialTheme.colorScheme.primary,
+  textColor: Color = Color(0xFFE4E6EB),
+  borderColor: Color = Color(0x26FFFFFF),
+  mono: Boolean = true,
+) {
+  Row(
+    modifier =
+      modifier
+        .clip(CircleShape)
+        .background(Color(0xBF000000))
+        .border(1.dp, borderColor, CircleShape)
+        .padding(horizontal = 10.dp, vertical = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    if (leadingIcon != null) {
+      Icon(
+        imageVector = leadingIcon,
+        contentDescription = null,
+        tint = iconTint,
+        modifier = Modifier.size(13.dp),
+      )
+    }
+    Text(
+      text = text,
+      style = if (mono) MonoTextStyles.small else MaterialTheme.typography.labelSmall,
+      color = textColor,
+      maxLines = 1,
+    )
+  }
 }
 
 @Composable
@@ -340,18 +391,18 @@ fun UGymCircleIconButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   tint: Color = MaterialTheme.colorScheme.onSurface,
-  containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+  containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
   badgeCount: Int = 0,
 ) {
   Box(modifier = modifier) {
     IconButton(
       onClick = onClick,
-      modifier = Modifier.size(48.dp),
+      modifier = Modifier.size(40.dp),
     ) {
       Box(
         modifier =
           Modifier
-            .size(40.dp)
+            .size(36.dp)
             .clip(CircleShape)
             .background(containerColor)
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
@@ -361,7 +412,7 @@ fun UGymCircleIconButton(
           imageVector = icon,
           contentDescription = contentDescription,
           tint = tint,
-          modifier = Modifier.size(20.dp),
+          modifier = Modifier.size(18.dp),
         )
       }
     }
@@ -370,16 +421,16 @@ fun UGymCircleIconButton(
         modifier =
           Modifier
             .align(Alignment.TopEnd)
-            .offset(x = (-2).dp, y = 2.dp)
-            .size(20.dp)
+            .offset(x = 2.dp, y = (-2).dp)
+            .size(18.dp)
             .clip(CircleShape)
-            .background(Color(0xFFE53935)),
+            .background(MaterialTheme.colorScheme.primary),
         contentAlignment = Alignment.Center,
       ) {
         Text(
           text = badgeCount.toString(),
-          style = com.example.ui.theme.MonoTextStyles.small,
-          color = Color.White,
+          style = MonoTextStyles.small,
+          color = MaterialTheme.colorScheme.onPrimary,
         )
       }
     }
@@ -391,6 +442,7 @@ fun LanguageTogglePill(
   currentCode: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
+  compact: Boolean = false,
 ) {
   Surface(
     modifier =
@@ -403,12 +455,16 @@ fun LanguageTogglePill(
     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
   ) {
     Box(
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+      modifier =
+        Modifier.padding(
+          horizontal = if (compact) 11.dp else 13.dp,
+          vertical = if (compact) 8.dp else 8.dp,
+        ),
       contentAlignment = Alignment.Center,
     ) {
       Text(
         text = currentCode,
-        style = MaterialTheme.typography.labelSmall,
+        style = if (compact) MonoTextStyles.small else MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurface,
       )
     }
@@ -422,20 +478,26 @@ fun HeaderActionPill(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   iconTint: Color = MaterialTheme.colorScheme.primary,
+  accentOutlined: Boolean = false,
 ) {
+  val ext = UGymThemeDefaults.extendedColors
   Surface(
     modifier =
       modifier
         .clip(CircleShape)
         .clickable(role = Role.Button, onClick = onClick),
     shape = CircleShape,
-    color = MaterialTheme.colorScheme.surfaceContainerLowest,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    color = if (accentOutlined) Color(0x40000000) else MaterialTheme.colorScheme.surfaceContainerLow,
+    border =
+      BorderStroke(
+        1.dp,
+        if (accentOutlined) ext.accentSoftBorder else MaterialTheme.colorScheme.outlineVariant,
+      ),
   ) {
     Row(
-      modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+      modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
       Icon(
         imageVector = icon,
@@ -446,7 +508,7 @@ fun HeaderActionPill(
       Text(
         text = text,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurface,
+        color = if (accentOutlined) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
         maxLines = 1,
       )
     }
@@ -461,23 +523,17 @@ fun SegmentedTabBar(
   modifier: Modifier = Modifier,
   useBorderedTrack: Boolean = true,
 ) {
-  val trackColor =
-    if (useBorderedTrack) {
-      MaterialTheme.colorScheme.surfaceContainerLow
-    } else {
-      MaterialTheme.colorScheme.surfaceContainer
-    }
   Row(
     modifier =
       modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(12.dp))
-        .background(trackColor)
+        .clip(RoundedCornerShape(14.dp))
+        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
         .then(
           if (useBorderedTrack) {
-            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
           } else {
-            Modifier
+            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
           }
         )
         .padding(4.dp),
@@ -489,14 +545,15 @@ fun SegmentedTabBar(
         modifier =
           Modifier
             .weight(1f)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(10.dp))
             .semantics { selected = active }
             .clickable(role = Role.Tab) { onSelect(index) },
-        shape = RoundedCornerShape(8.dp),
-        color = if (active) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
+        shape = RoundedCornerShape(10.dp),
+        color = if (active) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent,
+        border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
       ) {
         Box(
-          modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+          modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
           contentAlignment = Alignment.Center,
         ) {
           Text(
@@ -545,13 +602,13 @@ fun AsyncOrLocalImage(
       )
     !fallbackInitials.isNullOrBlank() ->
       Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.secondaryContainer),
+        modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
         contentAlignment = Alignment.Center,
       ) {
         Text(
           text = fallbackInitials,
           style = MaterialTheme.typography.titleMedium,
-          color = MaterialTheme.colorScheme.onSecondaryContainer,
+          color = MaterialTheme.colorScheme.onPrimaryContainer,
         )
       }
     else ->
@@ -577,12 +634,11 @@ fun UGymBottomBar(
   onSelectTab: (BottomNavTab) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val overhang = 20.dp
+  val overhang = 18.dp
   Box(
     modifier = modifier.fillMaxWidth(),
     contentAlignment = Alignment.BottomCenter,
   ) {
-    // Bottom bar background & 4 side tabs (shifted down by overhang so center QR protrudes unclipped)
     Surface(
       modifier = Modifier.fillMaxWidth().padding(top = overhang),
       color = MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -612,7 +668,6 @@ fun UGymBottomBar(
             onClick = { onSelectTab(BottomNavTab.GYMS) },
             testTag = "nav_gyms",
           )
-          // Reserved slot for raised center QR button
           Box(modifier = Modifier.weight(1f).height(48.dp))
           BottomNavItem(
             label = strings.navDiary,
@@ -642,7 +697,7 @@ fun UGymBottomBar(
       }
     }
 
-    // Raised Center QR Action protruding cleanly above the top divider line
+    // Raised Center Coral QR Action matching Figma
     val centerInteraction = remember { MutableInteractionSource() }
     val centerPressed by centerInteraction.collectIsPressedAsState()
     val centerScale by animateFloatAsState(if (centerPressed) 0.92f else 1f, label = "center_qr_scale")
@@ -651,7 +706,7 @@ fun UGymBottomBar(
         Modifier
           .align(Alignment.BottomCenter)
           .windowInsetsPadding(WindowInsets.navigationBars)
-          .padding(bottom = 10.dp)
+          .padding(bottom = 8.dp)
           .graphicsLayer {
             scaleX = centerScale
             scaleY = centerScale
@@ -664,7 +719,7 @@ fun UGymBottomBar(
             role = Role.Tab,
           ) { onSelectTab(BottomNavTab.CHECK_IN) },
       horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(2.dp),
+      verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
       Box(
         modifier =
@@ -672,7 +727,7 @@ fun UGymBottomBar(
             .size(52.dp)
             .clip(CircleShape)
             .background(MaterialTheme.colorScheme.primary)
-            .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+            .border(3.dp, MaterialTheme.colorScheme.surface, CircleShape),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
@@ -760,21 +815,21 @@ private fun RowScope.BottomNavItem(
 }
 
 /**
- * Crisp dynamic QR matrix renderer reproducing the Stitch SVG matrix and rotating
- * deterministic data modules each 60-second cycle seed.
+ * Crisp dynamic QR matrix renderer matching the Figma dark/light QR visual
+ * and rotating deterministic data modules each 60-second cycle seed.
  */
 @Composable
 fun DynamicQrMatrixCanvas(
   seed: Int,
   modifier: Modifier = Modifier,
   payload: String? = null,
-  foregroundColor: Color = Color(0xFF111415),
+  foregroundColor: Color = Color(0xFFE4E6EB),
 ) {
   val fg = foregroundColor
   val effectiveSeed = if (!payload.isNullOrBlank()) payload.hashCode() else seed
   Canvas(modifier = modifier) {
     val scale = size.width / 120f
-    val strokeW = 4f * scale
+    val strokeW = 4.5f * scale
 
     fun drawFinder(x: Float, y: Float) {
       drawRect(
@@ -794,7 +849,6 @@ fun DynamicQrMatrixCanvas(
     drawFinder(84f, 8f)
     drawFinder(8f, 84f)
 
-    // Fixed anchor structure matching Stitch SVG + rotating seed bits
     val cell = 6f
     for (row in 0..15) {
       for (col in 0..15) {

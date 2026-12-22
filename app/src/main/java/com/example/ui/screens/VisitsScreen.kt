@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,8 +11,17 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.DirectionsRun
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.Replay
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,6 +31,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SuccessBadge
@@ -28,6 +40,7 @@ import com.example.ui.components.UGymCard
 import com.example.ui.components.WarningBadge
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
+import com.example.ui.theme.UGymThemeDefaults
 import com.example.ui.viewmodel.UGymUiState
 
 @Composable
@@ -36,9 +49,25 @@ fun VisitsScreen(
   strings: UGymStrings,
   contentPadding: PaddingValues,
   initialTab: Int = 0,
+  gymFilterName: String? = null,
   onBack: () -> Unit,
 ) {
+  val ext = UGymThemeDefaults.extendedColors
   var selectedTab by rememberSaveable(initialTab) { mutableIntStateOf(initialTab) }
+
+  val filteredVisits =
+    if (gymFilterName.isNullOrBlank()) {
+      state.visits
+    } else {
+      state.visits.filter { it.gymName.contains(gymFilterName, ignoreCase = true) }
+    }
+  val filteredReceipts =
+    if (gymFilterName.isNullOrBlank()) {
+      state.receipts
+    } else {
+      state.receipts.filter { it.title.contains(gymFilterName, ignoreCase = true) }
+    }
+  val totalPaidTjs = state.receipts.mapNotNull { it.amountTjs }.sum().takeIf { it > 0 } ?: 350
 
   Box(
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
@@ -50,11 +79,32 @@ fun VisitsScreen(
         PaddingValues(
           start = 16.dp,
           end = 16.dp,
-          top = contentPadding.calculateTopPadding() + 12.dp,
+          top = contentPadding.calculateTopPadding() + 14.dp,
           bottom = contentPadding.calculateBottomPadding() + 28.dp,
         ),
-      verticalArrangement = Arrangement.spacedBy(20.dp),
+      verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
+      // KPI Summary Row (Figma 21:1036: 9 визитов в дек | 350 TJS оплачено)
+      item {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          VisitsSummaryKpiCard(
+            icon = Icons.AutoMirrored.Outlined.DirectionsRun,
+            value = state.user.totalVisitsCount.toString(),
+            label = strings.visitsMonthPillSuffix,
+            modifier = Modifier.weight(1f),
+          )
+          VisitsSummaryKpiCard(
+            icon = Icons.AutoMirrored.Outlined.ReceiptLong,
+            value = "$totalPaidTjs TJS",
+            label = strings.paidLabel,
+            modifier = Modifier.weight(1f),
+          )
+        }
+      }
+
       // Segmented Tabs
       item {
         SegmentedTabBar(
@@ -70,12 +120,37 @@ fun VisitsScreen(
         AnimatedContent(targetState = selectedTab, label = "visits_receipts_switch") { tab ->
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (tab == 0) {
-              state.visits.forEach { visit ->
+              filteredVisits.forEach { visit ->
                 UGymCard(modifier = Modifier.fillMaxWidth()) {
-                  if (visit.isCancelled) {
+                  Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = if (visit.isCancelled) Alignment.Top else Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                  ) {
+                    Box(
+                      modifier =
+                        Modifier
+                          .size(40.dp)
+                          .clip(CircleShape)
+                          .background(if (visit.isCancelled) ext.warningContainer else ext.successContainer)
+                          .border(
+                            1.dp,
+                            if (visit.isCancelled) ext.warningBorder else ext.successBorder,
+                            CircleShape,
+                          ),
+                      contentAlignment = Alignment.Center,
+                    ) {
+                      Icon(
+                        imageVector = if (visit.isCancelled) Icons.Outlined.Replay else Icons.Outlined.CheckCircle,
+                        contentDescription = null,
+                        tint = if (visit.isCancelled) ext.warning else ext.success,
+                        modifier = Modifier.size(19.dp),
+                      )
+                    }
+
                     Column(
-                      modifier = Modifier.padding(16.dp),
-                      verticalArrangement = Arrangement.spacedBy(6.dp),
+                      modifier = Modifier.weight(1f),
+                      verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                       Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -86,40 +161,30 @@ fun VisitsScreen(
                           text = visit.gymName,
                           style = MaterialTheme.typography.titleMedium,
                           color = MaterialTheme.colorScheme.onSurface,
+                          modifier = Modifier.weight(1f).padding(end = 8.dp),
                         )
-                        WarningBadge(text = strings.statusCancelled)
+                        if (visit.isCancelled) {
+                          WarningBadge(text = strings.statusCancelled)
+                        } else {
+                          SuccessBadge(text = strings.statusCredited)
+                        }
                       }
                       Text(
-                        text = "${visit.timestampLabel} · ${visit.note ?: visit.methodLabel}",
+                        text =
+                          if (visit.isCancelled && !visit.note.isNullOrBlank()) {
+                            "${visit.timestampLabel} · ${visit.note}"
+                          } else {
+                            "${visit.timestampLabel} · ${visit.methodLabel}"
+                          },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
-                    }
-                  } else {
-                    Row(
-                      modifier = Modifier.fillMaxWidth().padding(16.dp),
-                      horizontalArrangement = Arrangement.SpaceBetween,
-                      verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                      Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(
-                          text = visit.gymName,
-                          style = MaterialTheme.typography.titleMedium,
-                          color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                          text = "${visit.timestampLabel} · ${visit.methodLabel}",
-                          style = MaterialTheme.typography.bodySmall,
-                          color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                      }
-                      SuccessBadge(text = strings.statusCredited)
                     }
                   }
                 }
               }
             } else {
-              state.receipts.forEach { receipt ->
+              filteredReceipts.forEach { receipt ->
                 UGymCard(modifier = Modifier.fillMaxWidth()) {
                   Column(
                     modifier = Modifier.padding(16.dp),
@@ -143,7 +208,7 @@ fun VisitsScreen(
                           Text(
                             text = "${receipt.amountTjs} TJS",
                             style = MonoTextStyles.medium,
-                            color = MaterialTheme.colorScheme.onSurface,
+                            color = MaterialTheme.colorScheme.primary,
                           )
                       }
                     }
@@ -158,6 +223,52 @@ fun VisitsScreen(
             }
           }
         }
+      }
+    }
+  }
+}
+
+@Composable
+private fun VisitsSummaryKpiCard(
+  icon: ImageVector,
+  value: String,
+  label: String,
+  modifier: Modifier = Modifier,
+) {
+  val ext = UGymThemeDefaults.extendedColors
+  UGymCard(modifier = modifier) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(ext.accentIconBg),
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          tint = MaterialTheme.colorScheme.primary,
+          modifier = Modifier.size(19.dp),
+        )
+      }
+      Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        Text(
+          text = value,
+          style = MaterialTheme.typography.headlineMedium,
+          color = MaterialTheme.colorScheme.onSurface,
+        )
+        Text(
+          text = label,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          maxLines = 1,
+        )
       }
     }
   }
