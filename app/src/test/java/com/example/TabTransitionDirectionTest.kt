@@ -19,33 +19,33 @@ class TabTransitionDirectionTest {
   }
 
   @Test
-  fun increasingIndexSlidesInFromLeft() {
+  fun increasingIndexSlidesInFromRight() {
     assertEquals(
-      TabSlideDirection.FROM_LEFT,
+      TabSlideDirection.FROM_RIGHT,
       tabSlideDirectionForTransition(UGymRoutes.HOME, UGymRoutes.GYMS),
     )
     assertEquals(
-      TabSlideDirection.FROM_LEFT,
+      TabSlideDirection.FROM_RIGHT,
       tabSlideDirectionForTransition(UGymRoutes.GYMS, UGymRoutes.CHECK_IN),
     )
     assertEquals(
-      TabSlideDirection.FROM_LEFT,
+      TabSlideDirection.FROM_RIGHT,
       tabSlideDirectionForTransition(UGymRoutes.HOME, UGymRoutes.PROFILE),
     )
   }
 
   @Test
-  fun decreasingIndexSlidesInFromRight() {
+  fun decreasingIndexSlidesInFromLeft() {
     assertEquals(
-      TabSlideDirection.FROM_RIGHT,
+      TabSlideDirection.FROM_LEFT,
       tabSlideDirectionForTransition(UGymRoutes.CHECK_IN, UGymRoutes.GYMS),
     )
     assertEquals(
-      TabSlideDirection.FROM_RIGHT,
+      TabSlideDirection.FROM_LEFT,
       tabSlideDirectionForTransition(UGymRoutes.GYMS, UGymRoutes.HOME),
     )
     assertEquals(
-      TabSlideDirection.FROM_RIGHT,
+      TabSlideDirection.FROM_LEFT,
       tabSlideDirectionForTransition(UGymRoutes.PROFILE, UGymRoutes.DIARY),
     )
   }
@@ -62,14 +62,14 @@ class TabTransitionDirectionTest {
         requireBothPrimary = true,
       ),
     )
-    // Switching from detail screen inside GYMS (index 1) to CHECK_IN (index 2) slides from left
-    assertEquals(
-      TabSlideDirection.FROM_LEFT,
-      tabSlideDirectionForTransition(UGymRoutes.GYM_DETAIL, UGymRoutes.CHECK_IN),
-    )
-    // Switching from detail screen inside GYMS (index 1) to HOME (index 0) slides from right
+    // Switching from detail screen inside GYMS (index 1) to CHECK_IN (index 2) slides from right
     assertEquals(
       TabSlideDirection.FROM_RIGHT,
+      tabSlideDirectionForTransition(UGymRoutes.GYM_DETAIL, UGymRoutes.CHECK_IN),
+    )
+    // Switching from detail screen inside GYMS (index 1) to HOME (index 0) slides from left
+    assertEquals(
+      TabSlideDirection.FROM_LEFT,
       tabSlideDirectionForTransition(UGymRoutes.GYM_DETAIL, UGymRoutes.HOME),
     )
   }

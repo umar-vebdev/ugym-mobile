@@ -36,7 +36,10 @@ import com.example.domain.model.WorkoutCalendarSession
 import com.example.domain.model.WorkoutCalendarState
 import com.example.domain.model.WorkoutExercise
 import com.example.domain.model.WorkoutPlan
+import com.example.domain.model.WorkoutSessionDetail
+import com.example.domain.model.WorkoutSessionExerciseGroup
 import com.example.domain.model.WorkoutSet
+import com.example.domain.model.formatWeightKg
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -470,10 +473,12 @@ internal fun WorkoutPlanDto.toDomain(activeSession: WorkoutSessionDto? = null): 
           number = s.setNumber,
           weightKg = (s.weightGrams / 1000.0).roundToInt(),
           reps = s.reps,
+          weightGrams = s.weightGrams,
         )
       }
-      val weightKg = item.targetWeightGrams?.let { (it / 1000.0).roundToInt() } ?: 0
-      val weightSuffix = if (weightKg > 0) " · $weightKg кг" else ""
+      val weightGrams = item.targetWeightGrams ?: 0
+      val weightKg = (weightGrams / 1000.0).roundToInt()
+      val weightSuffix = if (weightGrams > 0) " · ${formatWeightKg(weightGrams)} кг" else ""
       val muscle = item.exercise?.muscleGroup ?: "full_body"
       WorkoutExercise(
         id = item.exercise?.publicId ?: "ex_${item.exerciseId}",
@@ -492,6 +497,7 @@ internal fun WorkoutPlanDto.toDomain(activeSession: WorkoutSessionDto? = null): 
         imageUrl = item.exercise?.imageUrl,
         todaySets = exSets.size,
         todayReps = item.targetReps,
+        defaultWeightGrams = weightGrams,
       )
     }
 
@@ -508,6 +514,39 @@ internal fun WorkoutPlanDto.toDomain(activeSession: WorkoutSessionDto? = null): 
     isPlatform = isPlatform,
     scheduleDays = scheduleDays,
     isPrimary = isPrimary,
+  )
+}
+
+internal fun WorkoutSessionDto.toSessionDetail(): WorkoutSessionDetail {
+  val grouped =
+    sets.groupBy { it.exerciseId }.map { (exId, exSets) ->
+      val first = exSets.firstOrNull()
+      val mappedSets =
+        exSets.sortedBy { it.setNumber }.map { s ->
+          WorkoutSet(
+            number = s.setNumber,
+            weightKg = (s.weightGrams / 1000.0).roundToInt(),
+            reps = s.reps,
+            weightGrams = s.weightGrams,
+          )
+        }
+      WorkoutSessionExerciseGroup(
+        exerciseId = exId,
+        exerciseName = first?.exercise?.name ?: "Упражнение #$exId",
+        muscleGroup = first?.exercise?.muscleGroup ?: "full_body",
+        sets = mappedSets,
+        totalVolumeKg = (exSets.sumOf { it.volumeGrams } / 1000.0).roundToInt(),
+      )
+    }
+  val totalVol = (sets.sumOf { it.volumeGrams } / 1000.0).roundToInt()
+  return WorkoutSessionDetail(
+    id = id,
+    title = title,
+    dateLabel = formatIsoShortDate(startedAt),
+    notes = notes,
+    totalSets = sets.size,
+    totalVolumeKg = totalVol,
+    exercises = grouped,
   )
 }
 

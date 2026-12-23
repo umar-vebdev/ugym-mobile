@@ -1,7 +1,20 @@
 package com.example.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -12,6 +25,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -23,6 +37,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -298,7 +313,7 @@ fun SuccessBadge(
 ) {
   val ext = UGymThemeDefaults.extendedColors
   val accent = ext.success
-  val bg = if (overPhoto) ext.photoOverlayBg else ext.successContainer
+  val bg = if (overPhoto) ext.photoOverlayBg else Color.Transparent
   val border = if (overPhoto) accent.copy(alpha = 0.45f) else ext.successBorder
   StatusPill(
     text = text,
@@ -320,7 +335,7 @@ fun WarningBadge(
   val ext = UGymThemeDefaults.extendedColors
   StatusPill(
     text = text,
-    containerColor = ext.warningContainer,
+    containerColor = Color.Transparent,
     contentColor = ext.warning,
     borderColor = ext.warningBorder,
     dotColor = null,
@@ -338,7 +353,7 @@ fun AccentBadge(
   val ext = UGymThemeDefaults.extendedColors
   StatusPill(
     text = text,
-    containerColor = if (ext.isDark) Color(0x0AFFFFFF) else ext.accentSoftBg,
+    containerColor = Color.Transparent,
     contentColor = MaterialTheme.colorScheme.primary,
     borderColor = ext.accentSoftBorder,
     dotColor = null,
@@ -523,7 +538,11 @@ fun SegmentedTabBar(
   modifier: Modifier = Modifier,
   useBorderedTrack: Boolean = true,
 ) {
-  Row(
+  val safeIndex = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+  val tabGap = 4.dp
+  val tabHeight = 38.dp
+
+  BoxWithConstraints(
     modifier =
       modifier
         .fillMaxWidth()
@@ -534,37 +553,71 @@ fun SegmentedTabBar(
             Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
           } else {
             Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-          }
+          },
         )
         .padding(4.dp),
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    tabs.forEachIndexed { index, title ->
-      val active = index == selectedIndex
-      Surface(
-        modifier =
-          Modifier
-            .weight(1f)
-            .clip(RoundedCornerShape(10.dp))
-            .semantics { selected = active }
-            .clickable(role = Role.Tab) { onSelect(index) },
-        shape = RoundedCornerShape(10.dp),
-        color = if (active) MaterialTheme.colorScheme.surfaceContainerLow else Color.Transparent,
-        border = if (active) BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
-      ) {
-        Box(
-          modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium,
-            color =
+    val count = tabs.size.coerceAtLeast(1)
+    val slotWidth = (maxWidth - tabGap * (count - 1)) / count
+    val indicatorOffset by
+      animateDpAsState(
+        targetValue = (slotWidth + tabGap) * safeIndex,
+        animationSpec =
+          spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow,
+          ),
+        label = "segmented_tab_indicator_offset",
+      )
+
+    // Smooth sliding active pill indicator
+    Box(
+      modifier =
+        Modifier
+          .offset(x = indicatorOffset)
+          .width(slotWidth)
+          .height(tabHeight)
+          .clip(RoundedCornerShape(10.dp))
+          .background(MaterialTheme.colorScheme.surfaceContainerLow)
+          .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
+    )
+
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(tabGap),
+    ) {
+      tabs.forEachIndexed { index, title ->
+        val active = index == safeIndex
+        val textColor by
+          animateColorAsState(
+            targetValue =
               if (active) {
                 MaterialTheme.colorScheme.onSurface
               } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
               },
+            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+            label = "segmented_tab_text_color_$index",
+          )
+        Box(
+          modifier =
+            Modifier
+              .weight(1f)
+              .height(tabHeight)
+              .clip(RoundedCornerShape(10.dp))
+              .semantics { selected = active }
+              .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+              ) { onSelect(index) }
+              .padding(horizontal = 8.dp),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = title,
+            style = MaterialTheme.typography.labelMedium,
+            color = textColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
@@ -572,6 +625,35 @@ fun SegmentedTabBar(
       }
     }
   }
+}
+
+@Composable
+fun DirectionalTabContent(
+  selectedIndex: Int,
+  modifier: Modifier = Modifier,
+  label: String = "directional_tab_content",
+  content: @Composable (Int) -> Unit,
+) {
+  AnimatedContent(
+    targetState = selectedIndex,
+    modifier = modifier,
+    transitionSpec = {
+      val forward = targetState > initialState
+      val enter =
+        slideInHorizontally(
+          animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+          initialOffsetX = { fullWidth -> if (forward) fullWidth / 3 else -fullWidth / 3 },
+        ) + fadeIn(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
+      val exit =
+        slideOutHorizontally(
+          animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+          targetOffsetX = { fullWidth -> if (forward) -fullWidth / 3 else fullWidth / 3 },
+        ) + fadeOut(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing))
+      (enter togetherWith exit).using(SizeTransform(clip = false))
+    },
+    label = label,
+    content = { tab -> content(tab) },
+  )
 }
 
 @Composable

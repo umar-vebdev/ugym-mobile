@@ -54,6 +54,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.FeedbackCategory
 import com.example.ui.components.LanguageTogglePill
+import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymFeedbackBanner
@@ -186,7 +187,7 @@ fun AuthScreen(
           useBorderedTrack = true,
         )
 
-        AnimatedContent(targetState = selectedTab, label = "auth_tab_panel") { tab ->
+        DirectionalTabContent(selectedIndex = selectedTab, label = "auth_tab_panel") { tab ->
           when (tab) {
             0 ->
               UGymCard(modifier = Modifier.fillMaxWidth()) {

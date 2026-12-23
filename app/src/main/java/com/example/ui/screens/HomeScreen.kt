@@ -132,7 +132,7 @@ fun HomeScreen(
                 .clickable(onClick = onOpenVisits)
                 .testTag("home_visits_pill"),
             shape = CircleShape,
-            color = ext.accentSoftBg,
+            color = Color.Transparent,
             border = BorderStroke(1.dp, ext.accentSoftBorder),
           ) {
             Row(

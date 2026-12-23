@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -44,6 +46,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.example.domain.model.Gym
 import com.example.domain.model.GymFilterTag
 import com.example.ui.components.AsyncOrLocalImage
+import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.PhotoOverlayPill
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
@@ -215,20 +219,17 @@ fun GymsScreen(
       }
 
       // Map or List
-      if (state.showGymsMap) {
-        item {
-          AnimatedContent(targetState = state.showGymsMap, label = "gyms_view_mode") { showMap ->
-            if (showMap) {
-              StylizedClubsMapCard(
-                gyms = filtered.ifEmpty { state.gyms },
-                onSelectGym = onSelectGym,
-              )
-            }
-          }
-        }
-      } else {
-        if (filtered.isEmpty()) {
-          item {
+      item {
+        DirectionalTabContent(
+          selectedIndex = if (state.showGymsMap) 1 else 0,
+          label = "gyms_view_mode",
+        ) { mode ->
+          if (mode == 1) {
+            StylizedClubsMapCard(
+              gyms = filtered.ifEmpty { state.gyms },
+              onSelectGym = onSelectGym,
+            )
+          } else if (filtered.isEmpty()) {
             UGymCard(modifier = Modifier.fillMaxWidth()) {
               Column(
                 modifier = Modifier.fillMaxWidth().padding(24.dp),
@@ -251,14 +252,16 @@ fun GymsScreen(
                 }
               }
             }
-          }
-        } else {
-          items(filtered, key = { it.id }) { gym ->
-            GymCatalogCard(
-              gym = gym,
-              strings = strings,
-              onClick = { onSelectGym(gym.id) },
-            )
+          } else {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+              filtered.forEach { gym ->
+                GymCatalogCard(
+                  gym = gym,
+                  strings = strings,
+                  onClick = { onSelectGym(gym.id) },
+                )
+              }
+            }
           }
         }
       }
@@ -272,21 +275,36 @@ private fun GymFilterChip(
   selected: Boolean,
   onClick: () -> Unit,
 ) {
+  val bgColor by
+    animateColorAsState(
+      targetValue =
+        if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.surfaceContainerLowest,
+      animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+      label = "gym_filter_bg",
+    )
+  val borderColor by
+    animateColorAsState(
+      targetValue =
+        if (selected) MaterialTheme.colorScheme.primary
+        else MaterialTheme.colorScheme.outlineVariant,
+      animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+      label = "gym_filter_border",
+    )
+  val textColor by
+    animateColorAsState(
+      targetValue =
+        if (selected) MaterialTheme.colorScheme.onPrimary
+        else MaterialTheme.colorScheme.onSurfaceVariant,
+      animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+      label = "gym_filter_text",
+    )
+
   Surface(
     modifier = Modifier.clip(CircleShape).clickable(role = Role.Checkbox, onClick = onClick),
     shape = CircleShape,
-    color =
-      if (selected) {
-        MaterialTheme.colorScheme.primary
-      } else {
-        MaterialTheme.colorScheme.surfaceContainerLowest
-      },
-    border =
-      if (selected) {
-        null
-      } else {
-        BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-      },
+    color = bgColor,
+    border = BorderStroke(1.dp, borderColor),
   ) {
     Box(
       modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -295,12 +313,7 @@ private fun GymFilterChip(
       Text(
         text = label,
         style = MaterialTheme.typography.labelSmall,
-        color =
-          if (selected) {
-            MaterialTheme.colorScheme.onPrimary
-          } else {
-            MaterialTheme.colorScheme.onSurfaceVariant
-          },
+        color = textColor,
       )
     }
   }

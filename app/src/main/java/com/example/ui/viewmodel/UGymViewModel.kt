@@ -16,6 +16,7 @@ import com.example.data.repository.UGymPreviewData
 import com.example.data.repository.defaultExerciseDrawable
 import com.example.data.repository.toDomain
 import com.example.data.repository.toReceiptRecord
+import com.example.data.repository.toSessionDetail
 import com.example.domain.model.AppNotification
 import com.example.domain.model.GroupClassBooking
 import com.example.domain.model.Gym
@@ -26,9 +27,14 @@ import com.example.domain.model.OneRmPoint
 import com.example.domain.model.ReceiptRecord
 import com.example.domain.model.UserProfile
 import com.example.domain.model.VisitRecord
+import com.example.domain.model.WorkoutCalendarSession
 import com.example.domain.model.WorkoutCalendarState
 import com.example.domain.model.WorkoutPlan
+import com.example.domain.model.WorkoutSessionDetail
+import com.example.domain.model.WorkoutSessionExerciseGroup
 import com.example.domain.model.WorkoutSet
+import com.example.domain.model.formatWeightKg
+import kotlin.math.roundToInt
 import com.example.ui.components.AppFeedbackMessage
 import com.example.ui.components.FeedbackCategory
 import com.example.ui.i18n.AppLanguage
@@ -66,6 +72,9 @@ data class UGymUiState(
   val libraryPlans: List<WorkoutPlan> = emptyList(),
   val availableExercises: List<com.example.domain.model.WorkoutExercise> = UGymPreviewData.catalogExercises,
   val workoutCalendar: WorkoutCalendarState = UGymPreviewData.workoutCalendar,
+  val selectedSessionDetail: WorkoutSessionDetail? = null,
+  val isLoadingSessionDetail: Boolean = false,
+  val exerciseLastResults: Map<Int, String> = emptyMap(),
   val activeWorkoutSessionId: Int? = null,
   val oneRmHistory: List<OneRmPoint> = UGymPreviewData.oneRmHistory,
   // QR Check-in state
@@ -907,8 +916,10 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun upsertDiarySet(exerciseId: String, setNumber: Int, weightKg: Int, reps: Int) {
+  fun upsertDiarySet(exerciseId: String, setNumber: Int, weightGrams: Int, reps: Int) {
     if (reps <= 0) return
+    val safeGrams = weightGrams.coerceAtLeast(0)
+    val safeKg = (safeGrams / 1000.0).roundToInt()
     _uiState.update { state ->
       val current = state.activeWorkoutPlan ?: state.workoutPlan
       val updatedExercises =
@@ -917,13 +928,39 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
             ex
           } else {
             val filtered = ex.completedSets.filterNot { it.number == setNumber }
-            val updatedSets = (filtered + WorkoutSet(number = setNumber, weightKg = weightKg.coerceAtLeast(0), reps = reps))
-              .sortedBy { it.number }
+            val updatedSets =
+              (filtered + WorkoutSet(number = setNumber, weightKg = safeKg, reps = reps, weightGrams = safeGrams))
+                .sortedBy { it.number }
             ex.copy(
               completedSets = updatedSets,
               todaySets = updatedSets.size,
               todayReps = reps,
-              defaultWeightKg = weightKg.coerceAtLeast(0),
+              defaultWeightKg = safeKg,
+              defaultWeightGrams = safeGrams,
+            )
+          }
+        }
+      val updatedActive = current.copy(exercises = updatedExercises)
+      state.copy(
+        workoutPlan = updatedActive,
+        activeWorkoutPlan = updatedActive,
+        workoutPlans = state.workoutPlans.map { if (it.id == updatedActive.id) updatedActive else it },
+      )
+    }
+  }
+
+  fun removeDiarySet(exerciseId: String, setNumber: Int) {
+    _uiState.update { state ->
+      val current = state.activeWorkoutPlan ?: state.workoutPlan
+      val updatedExercises =
+        current.exercises.map { ex ->
+          if (ex.id != exerciseId) {
+            ex
+          } else {
+            val updatedSets = ex.completedSets.filterNot { it.number == setNumber }
+            ex.copy(
+              completedSets = updatedSets,
+              todaySets = updatedSets.size,
             )
           }
         }
@@ -938,16 +975,119 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
 
   fun addExtraSetToExercise(exerciseId: String) {
     _uiState.update { state ->
+      val current = state.activeWorkoutPlan ?: state.workoutPlan
       val updatedExercises =
-        state.workoutPlan.exercises.map { ex ->
+        current.exercises.map { ex ->
           if (ex.id == exerciseId) ex.copy(targetSets = (ex.targetSets + 1).coerceAtMost(20)) else ex
         }
-      val updatedPlan = state.workoutPlan.copy(exercises = updatedExercises)
+      val updatedPlan = current.copy(exercises = updatedExercises)
       state.copy(
         workoutPlan = updatedPlan,
         activeWorkoutPlan = if (state.activeWorkoutPlan?.id == updatedPlan.id) updatedPlan else state.activeWorkoutPlan,
         workoutPlans = state.workoutPlans.map { if (it.id == updatedPlan.id) updatedPlan else it },
       )
+    }
+  }
+
+  fun removeExtraSetFromExercise(exerciseId: String) {
+    _uiState.update { state ->
+      val current = state.activeWorkoutPlan ?: state.workoutPlan
+      val updatedExercises =
+        current.exercises.map { ex ->
+          if (ex.id != exerciseId || ex.targetSets <= 1) {
+            ex
+          } else {
+            val nextTarget = (ex.targetSets - 1).coerceAtLeast(1)
+            val trimmedSets = ex.completedSets.filter { it.number <= nextTarget }
+            ex.copy(
+              targetSets = nextTarget,
+              completedSets = trimmedSets,
+              todaySets = trimmedSets.size,
+            )
+          }
+        }
+      val updatedPlan = current.copy(exercises = updatedExercises)
+      state.copy(
+        workoutPlan = updatedPlan,
+        activeWorkoutPlan = if (state.activeWorkoutPlan?.id == updatedPlan.id) updatedPlan else state.activeWorkoutPlan,
+        workoutPlans = state.workoutPlans.map { if (it.id == updatedPlan.id) updatedPlan else it },
+      )
+    }
+  }
+
+  fun loadWorkoutSessionDetail(session: WorkoutCalendarSession) {
+    if (!isLiveApiConnected || currentToken.isNullOrBlank()) {
+      _uiState.update { state ->
+        state.copy(
+          isLoadingSessionDetail = false,
+          selectedSessionDetail =
+            WorkoutSessionDetail(
+              id = session.id,
+              title = session.title,
+              dateLabel = session.date,
+              notes = null,
+              totalSets = session.setsCount,
+              totalVolumeKg = session.volumeKg,
+              exercises = emptyList(),
+            ),
+        )
+      }
+      return
+    }
+    _uiState.update { it.copy(isLoadingSessionDetail = true) }
+    viewModelScope.launch {
+      repository.getWorkoutSessionDetail(session.id)
+        .onSuccess { dto ->
+          _uiState.update {
+            it.copy(
+              isLoadingSessionDetail = false,
+              selectedSessionDetail = dto.toSessionDetail(),
+            )
+          }
+        }
+        .onFailure { err ->
+          _uiState.update { it.copy(isLoadingSessionDetail = false) }
+          showFeedback(err.message ?: "Не удалось загрузить детали тренировки", FeedbackCategory.ERROR)
+        }
+    }
+  }
+
+  fun clearSelectedSessionDetail() {
+    _uiState.update { it.copy(selectedSessionDetail = null, isLoadingSessionDetail = false) }
+  }
+
+  fun loadLastResultsForActivePlan() {
+    if (!isLiveApiConnected || currentToken.isNullOrBlank()) return
+    val plan = _uiState.value.activeWorkoutPlan ?: return
+    val exerciseIds = plan.exercises.mapNotNull { it.backendExerciseId }.distinct()
+    if (exerciseIds.isEmpty()) return
+    viewModelScope.launch {
+      val results = mutableMapOf<Int, String>()
+      val deferreds =
+        exerciseIds.map { exId ->
+          async {
+            val progress = repository.getExerciseProgress(exId).getOrNull() ?: return@async null
+            val latestEntry = progress.entries.firstOrNull() ?: return@async null
+            val bestSet =
+              latestEntry.sets.maxByOrNull { it.weightGrams * 1000L + it.reps }
+                ?: return@async null
+            val label =
+              if (bestSet.weightGrams > 0) {
+                "${formatWeightKg(bestSet.weightGrams)} кг × ${bestSet.reps}"
+              } else {
+                "${bestSet.reps} повт."
+              }
+            exId to label
+          }
+        }
+      deferreds.forEach { d ->
+        d.await()?.let { (id, label) -> results[id] = label }
+      }
+      if (results.isNotEmpty()) {
+        _uiState.update { state ->
+          state.copy(exerciseLastResults = state.exerciseLastResults + results)
+        }
+      }
     }
   }
 
@@ -1186,29 +1326,34 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun saveDiaryTodayWorkout() {
+  fun saveDiaryTodayWorkout(notes: String? = null) {
     val activePlan = _uiState.value.activeWorkoutPlan
     if (activePlan == null) {
       showFeedback("Сначала выберите активный план", FeedbackCategory.WARNING, title = "Дневник")
       return
     }
-    val loggedExercises = activePlan.exercises.filter { it.todaySets > 0 }
+    val loggedExercises = activePlan.exercises.filter { it.completedSets.isNotEmpty() || it.todaySets > 0 }
     if (loggedExercises.isEmpty()) {
       showFeedback("Отметьте хотя бы один подход", FeedbackCategory.WARNING, title = "Дневник")
       return
     }
-    val totalSets = loggedExercises.sumOf { it.todaySets }
+    val totalSets = loggedExercises.sumOf { it.completedSets.size.coerceAtLeast(it.todaySets) }
+    val cleanNotes = notes?.trim()?.takeIf { it.isNotEmpty() }
 
     viewModelScope.launch {
       if (isLiveApiConnected && !currentToken.isNullOrBlank()) {
         val entries =
           loggedExercises.mapNotNull { ex ->
             val exId = ex.backendExerciseId ?: return@mapNotNull null
+            val lastLogged = ex.completedSets.lastOrNull()
+            val setsCount = ex.completedSets.size.coerceAtLeast(ex.todaySets)
+            val repsCount = lastLogged?.reps ?: ex.todayReps.coerceAtLeast(1)
+            val weightGrams = lastLogged?.weightGrams ?: ex.defaultWeightGrams
             QuickLogEntryDto(
               exerciseId = exId,
-              sets = ex.todaySets,
-              reps = ex.todayReps.coerceAtLeast(1),
-              weightGrams = ex.defaultWeightKg * 1000,
+              sets = setsCount,
+              reps = repsCount,
+              weightGrams = weightGrams,
             )
           }
         if (entries.isEmpty()) {
@@ -1218,10 +1363,11 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
         repository.quickLogWorkoutSession(
           planId = activePlan.backendPlanId,
           title = activePlan.planHeader,
+          notes = cleanNotes,
           entries = entries,
         ).onSuccess {
           val resetPlan = activePlan.copy(
-            exercises = activePlan.exercises.map { it.copy(todaySets = 0) },
+            exercises = activePlan.exercises.map { it.copy(completedSets = emptyList(), todaySets = 0) },
           )
           val updatedCalendar = repository.getWorkoutCalendar().getOrNull()?.toDomain()
           _uiState.update { state ->
@@ -1238,12 +1384,13 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
                 ),
             )
           }
+          loadLastResultsForActivePlan()
         }.onFailure { err ->
           showFeedback(err.message ?: "Не удалось сохранить тренировку", FeedbackCategory.ERROR)
         }
       } else {
         val resetPlan = activePlan.copy(
-          exercises = activePlan.exercises.map { it.copy(todaySets = 0) },
+          exercises = activePlan.exercises.map { it.copy(completedSets = emptyList(), todaySets = 0) },
         )
         _uiState.update { state ->
           state.copy(

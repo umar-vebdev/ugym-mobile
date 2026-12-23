@@ -546,11 +546,16 @@ private fun UGymAppContent(
             onDeactivatePlan = viewModel::deactivateWorkoutPlan,
             onDeletePlan = viewModel::deleteWorkoutPlan,
             onUpsertDiarySet = viewModel::upsertDiarySet,
+            onRemoveDiarySet = viewModel::removeDiarySet,
             onAddExtraSet = viewModel::addExtraSetToExercise,
+            onRemoveExtraSet = viewModel::removeExtraSetFromExercise,
             onAdjustSets = viewModel::adjustDiarySets,
             onAdjustReps = viewModel::adjustDiaryReps,
             onSaveTodayWorkout = viewModel::saveDiaryTodayWorkout,
             onLoadCalendar = viewModel::refreshWorkoutCalendar,
+            onOpenSessionDetail = viewModel::loadWorkoutSessionDetail,
+            onDismissSessionDetail = viewModel::clearSelectedSessionDetail,
+            onLoadLastResults = viewModel::loadLastResultsForActivePlan,
           )
         }
 

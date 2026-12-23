@@ -147,6 +147,16 @@ data class ReceiptRecord(
   val isPendingRequest: Boolean,
 )
 
+fun formatWeightKg(weightGrams: Int): String {
+  if (weightGrams <= 0) return "0"
+  val kg = weightGrams / 1000.0
+  return if (weightGrams % 1000 == 0) {
+    (weightGrams / 1000).toString()
+  } else {
+    String.format(java.util.Locale.US, "%.2f", kg).trimEnd('0').trimEnd('.')
+  }
+}
+
 data class WorkoutExercise(
   val id: String,
   val name: String,
@@ -167,16 +177,19 @@ data class WorkoutExercise(
   val imageUrl: String? = null,
   val todaySets: Int = completedSets.size,
   val todayReps: Int = defaultReps,
+  val defaultWeightGrams: Int = defaultWeightKg * 1000,
 )
 
 data class WorkoutSet(
   val number: Int,
   val weightKg: Int,
   val reps: Int,
+  val weightGrams: Int = weightKg * 1000,
 ) {
-  val volume: Int get() = weightKg * reps
+  val formattedWeight: String get() = formatWeightKg(weightGrams)
+  val volume: Int get() = ((weightGrams / 1000.0) * reps).toInt()
   /** Epley 1RM formula: w * (1 + r / 30) */
-  val estimatedOneRm: Int get() = (weightKg * (1.0 + reps / 30.0)).toInt()
+  val estimatedOneRm: Int get() = ((weightGrams / 1000.0) * (1.0 + reps / 30.0)).toInt()
 }
 
 data class WorkoutPlan(
@@ -218,6 +231,24 @@ data class WorkoutCalendarState(
   val completedDaysCount: Int = 0,
   val days: List<WorkoutCalendarDay> = emptyList(),
   val sessions: List<WorkoutCalendarSession> = emptyList(),
+)
+
+data class WorkoutSessionExerciseGroup(
+  val exerciseId: Int,
+  val exerciseName: String,
+  val muscleGroup: String,
+  val sets: List<WorkoutSet>,
+  val totalVolumeKg: Int,
+)
+
+data class WorkoutSessionDetail(
+  val id: Int,
+  val title: String,
+  val dateLabel: String,
+  val notes: String?,
+  val totalSets: Int,
+  val totalVolumeKg: Int,
+  val exercises: List<WorkoutSessionExerciseGroup>,
 )
 
 data class OneRmPoint(

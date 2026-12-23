@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.DynamicQrMatrixCanvas
 import com.example.ui.components.FeedbackCategory
+import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
@@ -105,7 +106,7 @@ fun QrCheckInScreen(
 
       // Panel Content
       item {
-        AnimatedContent(targetState = selectedTab, label = "qr_mode_switch") { tab ->
+        DirectionalTabContent(selectedIndex = selectedTab, label = "qr_mode_switch") { tab ->
           if (tab == 0) {
             Column(
               verticalArrangement = Arrangement.spacedBy(16.dp),

@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
@@ -117,7 +118,7 @@ fun VisitsScreen(
 
       // Tab Content
       item {
-        AnimatedContent(targetState = selectedTab, label = "visits_receipts_switch") { tab ->
+        DirectionalTabContent(selectedIndex = selectedTab, label = "visits_receipts_switch") { tab ->
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (tab == 0) {
               filteredVisits.forEach { visit ->

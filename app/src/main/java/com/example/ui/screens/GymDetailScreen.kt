@@ -51,6 +51,7 @@ import com.example.domain.model.Gym
 import com.example.ui.components.AccentBadge
 import com.example.ui.components.AsyncOrLocalImage
 import com.example.ui.components.PhotoOverlayPill
+import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
@@ -252,7 +253,7 @@ fun GymDetailScreen(
 
       // Active Panel Content
       item {
-        AnimatedContent(targetState = selectedTab, label = "gym_detail_panel") { tab ->
+        DirectionalTabContent(selectedIndex = selectedTab, label = "gym_detail_panel") { tab ->
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (tab) {
               0 ->

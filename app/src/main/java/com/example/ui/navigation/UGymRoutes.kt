@@ -58,8 +58,8 @@ fun tabSlideDirectionForTransition(
     } ?: return null
 
   return when {
-    toTab.index > fromTab.index -> TabSlideDirection.FROM_LEFT
-    toTab.index < fromTab.index -> TabSlideDirection.FROM_RIGHT
+    toTab.index > fromTab.index -> TabSlideDirection.FROM_RIGHT
+    toTab.index < fromTab.index -> TabSlideDirection.FROM_LEFT
     else -> null
   }
 }
