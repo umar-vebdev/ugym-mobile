@@ -973,6 +973,45 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  fun toggleExerciseCompletedInDiary(exerciseId: String) {
+    _uiState.update { state ->
+      val current = state.activeWorkoutPlan ?: state.workoutPlan
+      val updatedExercises =
+        current.exercises.map { ex ->
+          if (ex.id != exerciseId) {
+            ex
+          } else {
+            val target = ex.targetSets.coerceAtLeast(1)
+            val alreadyDone = ex.completedSets.size >= target
+            val nextSets =
+              if (alreadyDone) {
+                emptyList()
+              } else {
+                (1..target).map { num ->
+                  ex.completedSets.firstOrNull { it.number == num }
+                    ?: WorkoutSet(
+                      number = num,
+                      weightKg = ex.defaultWeightKg,
+                      reps = ex.defaultReps.coerceAtLeast(1),
+                      weightGrams = ex.defaultWeightGrams,
+                    )
+                }
+              }
+            ex.copy(
+              completedSets = nextSets,
+              todaySets = nextSets.size,
+            )
+          }
+        }
+      val updatedActive = current.copy(exercises = updatedExercises)
+      state.copy(
+        workoutPlan = updatedActive,
+        activeWorkoutPlan = updatedActive,
+        workoutPlans = state.workoutPlans.map { if (it.id == updatedActive.id) updatedActive else it },
+      )
+    }
+  }
+
   fun addExtraSetToExercise(exerciseId: String) {
     _uiState.update { state ->
       val current = state.activeWorkoutPlan ?: state.workoutPlan

@@ -52,11 +52,16 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.components.DynamicQrMatrixCanvas
 import com.example.ui.components.FeedbackCategory
 import com.example.ui.components.DirectionalTabContent
+import com.example.ui.components.LiveStatusDot
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SlidingPillSwitcher
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymFeedbackBanner
+import com.example.ui.components.UGymPrimaryButton
+import com.example.ui.components.UGymSecondaryButton
+import com.example.ui.components.XThinProgressBar
+import com.example.ui.theme.UGymThemeDefaults
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.viewmodel.UGymUiState
@@ -159,7 +164,13 @@ fun QrCheckInScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     }
-                    SuccessBadge(text = strings.statusActive)
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                      LiveStatusDot(color = UGymThemeDefaults.extendedColors.success)
+                      SuccessBadge(text = strings.statusActive)
+                    }
                   }
 
                   // High-Contrast Dark QR Frame matching Figma 21:454
@@ -206,49 +217,20 @@ fun QrCheckInScreen(
                       )
                     }
                     val fraction = (state.qrSecondsLeft / 60f).coerceIn(0f, 1f)
-                    Box(
-                      modifier =
-                        Modifier
-                          .fillMaxWidth()
-                          .height(6.dp)
-                          .clip(CircleShape)
-                          .background(MaterialTheme.colorScheme.surfaceContainer),
-                    ) {
-                      Box(
-                        modifier =
-                          Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(fraction)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                      )
-                    }
+                    XThinProgressBar(
+                      progress = fraction,
+                      fillColor = MaterialTheme.colorScheme.primary,
+                    )
                   }
 
-                  // Refresh Code Button (Figma 21:454)
-                  OutlinedButton(
+                  // Refresh Code Button (X Outlined Pill)
+                  UGymSecondaryButton(
+                    text = strings.qrRefreshButton,
+                    leadingIcon = Icons.Outlined.Refresh,
+                    iconTint = MaterialTheme.colorScheme.primary,
                     onClick = onRefreshQr,
-                    modifier = Modifier.fillMaxWidth().height(46.dp).testTag("qr_refresh_button"),
-                    shape = RoundedCornerShape(12.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors =
-                      ButtonDefaults.outlinedButtonColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                      ),
-                  ) {
-                    Icon(
-                      imageVector = Icons.Outlined.Refresh,
-                      contentDescription = null,
-                      tint = MaterialTheme.colorScheme.primary,
-                      modifier = Modifier.size(18.dp),
-                    )
-                    Text(
-                      text = strings.qrRefreshButton,
-                      style = MaterialTheme.typography.labelLarge,
-                      modifier = Modifier.padding(start = 8.dp),
-                    )
-                  }
+                    modifier = Modifier.fillMaxWidth().testTag("qr_refresh_button"),
+                  )
                 }
               }
 
@@ -336,21 +318,12 @@ private fun GymScannerViewfinderPanel(
           textAlign = TextAlign.Center,
         )
 
-        Button(
+        UGymPrimaryButton(
+          text = strings.scannerSimulateBtn,
           onClick = onSimulateScanCheckIn,
-          shape = RoundedCornerShape(12.dp),
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = MaterialTheme.colorScheme.primary,
-              contentColor = MaterialTheme.colorScheme.onPrimary,
-            ),
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("simulate_qr_checkin_button"),
-        ) {
-          Text(
-            text = strings.scannerSimulateBtn,
-            style = MaterialTheme.typography.labelLarge,
-          )
-        }
+          height = 48.dp,
+          modifier = Modifier.fillMaxWidth().testTag("simulate_qr_checkin_button"),
+        )
       }
     }
 

@@ -87,49 +87,49 @@ private data class FeedbackPalette(
 private fun feedbackPalette(category: FeedbackCategory): FeedbackPalette {
   val ext = UGymThemeDefaults.extendedColors
   val scheme = MaterialTheme.colorScheme
-  val cardBg = if (ext.isDark) Color(0xFF181B20) else scheme.surfaceContainerLowest
+  val cleanSurface = scheme.surface
   return when (category) {
     FeedbackCategory.SUCCESS ->
       FeedbackPalette(
-        containerColor = if (ext.isDark) Color(0xFF15251D) else ext.successContainer,
-        contentColor = if (ext.isDark) Color(0xFFE4E6EB) else ext.onSuccessContainer,
+        containerColor = cleanSurface,
+        contentColor = scheme.onSurface,
         accentColor = ext.success,
         onAccentColor = ext.onSuccess,
-        iconBgColor = ext.success.copy(alpha = 0.16f),
-        borderColor = ext.successBorder,
+        iconBgColor = Color.Transparent,
+        borderColor = ext.success.copy(alpha = 0.55f),
         defaultTitle = "Готово",
         icon = Icons.Filled.CheckCircle,
       )
     FeedbackCategory.ERROR ->
       FeedbackPalette(
-        containerColor = if (ext.isDark) Color(0xFF281619) else scheme.errorContainer,
-        contentColor = if (ext.isDark) Color(0xFFE4E6EB) else scheme.onErrorContainer,
-        accentColor = scheme.primary,
-        onAccentColor = scheme.onPrimary,
-        iconBgColor = scheme.primary.copy(alpha = 0.16f),
-        borderColor = ext.accentSoftBorder,
+        containerColor = cleanSurface,
+        contentColor = scheme.onSurface,
+        accentColor = scheme.error,
+        onAccentColor = scheme.onError,
+        iconBgColor = Color.Transparent,
+        borderColor = scheme.error.copy(alpha = 0.55f),
         defaultTitle = "Ошибка",
         icon = Icons.Filled.ErrorOutline,
       )
     FeedbackCategory.WARNING ->
       FeedbackPalette(
-        containerColor = if (ext.isDark) Color(0xFF261F14) else ext.warningContainer,
-        contentColor = if (ext.isDark) Color(0xFFE4E6EB) else ext.onWarningContainer,
+        containerColor = cleanSurface,
+        contentColor = scheme.onSurface,
         accentColor = ext.warning,
         onAccentColor = ext.onWarning,
-        iconBgColor = ext.warning.copy(alpha = 0.16f),
-        borderColor = ext.warningBorder,
+        iconBgColor = Color.Transparent,
+        borderColor = ext.warning.copy(alpha = 0.55f),
         defaultTitle = "Внимание",
         icon = Icons.Filled.WarningAmber,
       )
     FeedbackCategory.INFO ->
       FeedbackPalette(
-        containerColor = cardBg,
+        containerColor = cleanSurface,
         contentColor = scheme.onSurface,
         accentColor = scheme.primary,
         onAccentColor = scheme.onPrimary,
-        iconBgColor = ext.accentIconBg,
-        borderColor = ext.accentSoftBorder,
+        iconBgColor = Color.Transparent,
+        borderColor = scheme.primary.copy(alpha = 0.55f),
         defaultTitle = "Уведомление",
         icon = Icons.Filled.Info,
       )
@@ -197,21 +197,12 @@ fun UGymFeedbackBanner(
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      Box(
-        modifier =
-          Modifier
-            .size(36.dp)
-            .clip(CircleShape)
-            .background(palette.iconBgColor),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(
-          imageVector = palette.icon,
-          contentDescription = null,
-          tint = palette.accentColor,
-          modifier = Modifier.size(20.dp),
-        )
-      }
+      Icon(
+        imageVector = palette.icon,
+        contentDescription = null,
+        tint = palette.accentColor,
+        modifier = Modifier.size(22.dp),
+      )
 
       Column(
         modifier = Modifier.weight(1f),
@@ -283,8 +274,8 @@ fun UGymPopupDialog(
           .padding(horizontal = 24.dp)
           .widthIn(max = 420.dp),
       shape = RoundedCornerShape(20.dp),
-      color = MaterialTheme.colorScheme.surfaceContainerLowest,
-      border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+      color = MaterialTheme.colorScheme.surface,
+      border = BorderStroke(1.dp, palette.borderColor),
       shadowElevation = 10.dp,
     ) {
       Column(
@@ -292,20 +283,20 @@ fun UGymPopupDialog(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
-        Box(
-          modifier =
-            Modifier
-              .size(52.dp)
-              .clip(CircleShape)
-              .background(palette.iconBgColor),
-          contentAlignment = Alignment.Center,
+        Surface(
+          modifier = Modifier.size(48.dp),
+          shape = CircleShape,
+          color = Color.Transparent,
+          border = BorderStroke(1.dp, palette.borderColor),
         ) {
-          Icon(
-            imageVector = iconOverride ?: palette.icon,
-            contentDescription = null,
-            tint = palette.accentColor,
-            modifier = Modifier.size(26.dp),
-          )
+          Box(contentAlignment = Alignment.Center) {
+            Icon(
+              imageVector = iconOverride ?: palette.icon,
+              contentDescription = null,
+              tint = palette.accentColor,
+              modifier = Modifier.size(24.dp),
+            )
+          }
         }
 
         Column(
@@ -336,32 +327,16 @@ fun UGymPopupDialog(
           modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          OutlinedButton(
+          UGymSecondaryButton(
+            text = cancelText,
             onClick = onDismiss,
-            modifier = Modifier.weight(1f).height(46.dp),
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            colors =
-              ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-            contentPadding = PaddingValues(horizontal = 12.dp),
-          ) {
-            Text(
-              text = cancelText,
-              style = MaterialTheme.typography.labelLarge,
-              textAlign = TextAlign.Center,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.fillMaxWidth(),
-            )
-          }
+            modifier = Modifier.weight(1f),
+          )
 
           Button(
             onClick = onConfirm,
             modifier = Modifier.weight(1f).height(46.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
             colors =
               ButtonDefaults.buttonColors(
                 containerColor = palette.accentColor,

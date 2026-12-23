@@ -58,6 +58,7 @@ import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymFeedbackBanner
+import com.example.ui.components.UGymPrimaryButton
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.viewmodel.UGymUiState
@@ -236,21 +237,12 @@ fun AuthScreen(
                     )
                   }
 
-                  Button(
+                  UGymPrimaryButton(
+                    text = strings.btnSignIn,
                     onClick = { onSignIn(loginIdentity, loginPassword) },
-                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("login_submit_button"),
-                    shape = RoundedCornerShape(12.dp),
-                    colors =
-                      ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                      ),
-                  ) {
-                    Text(
-                      text = strings.btnSignIn,
-                      style = MaterialTheme.typography.labelLarge,
-                    )
-                  }
+                    height = 48.dp,
+                    modifier = Modifier.fillMaxWidth().testTag("login_submit_button"),
+                  )
                 }
               }
 
@@ -334,7 +326,8 @@ fun AuthScreen(
                       modifier = Modifier.padding(top = 12.dp),
                     )
                   }
-                  Button(
+                  UGymPrimaryButton(
+                    text = strings.btnCreateAccount,
                     onClick = {
                       onRegister(
                         regName,
@@ -347,14 +340,9 @@ fun AuthScreen(
                       selectedTab = 2
                     },
                     enabled = pdpaAccepted,
-                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("register_submit_button"),
-                    shape = RoundedCornerShape(12.dp),
-                  ) {
-                    Text(
-                      text = strings.btnCreateAccount,
-                      style = MaterialTheme.typography.labelLarge,
-                    )
-                  }
+                    height = 48.dp,
+                    modifier = Modifier.fillMaxWidth().testTag("register_submit_button"),
+                  )
                 }
               }
 
@@ -576,10 +564,11 @@ private fun UGymLabeledInput(
 @Composable
 private fun authFieldColors() =
   OutlinedTextFieldDefaults.colors(
-    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    focusedContainerColor = MaterialTheme.colorScheme.surface,
     unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
     focusedBorderColor = MaterialTheme.colorScheme.primary,
     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
     focusedTextColor = MaterialTheme.colorScheme.onSurface,
     unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+    cursorColor = MaterialTheme.colorScheme.primary,
   )

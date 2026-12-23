@@ -66,6 +66,7 @@ import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
+import com.example.ui.theme.UGymThemeDefaults
 import com.example.ui.viewmodel.UGymUiState
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -137,12 +138,12 @@ fun GymsScreen(
                 }
               },
               singleLine = true,
-              shape = RoundedCornerShape(14.dp),
+              shape = CircleShape,
               textStyle = MaterialTheme.typography.bodyMedium,
               colors =
                 OutlinedTextFieldDefaults.colors(
-                  focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                  unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                  focusedContainerColor = MaterialTheme.colorScheme.surface,
+                  unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                   focusedBorderColor = MaterialTheme.colorScheme.primary,
                   unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                 ),
@@ -153,12 +154,12 @@ fun GymsScreen(
               modifier =
                 Modifier
                   .height(52.dp)
-                  .clip(RoundedCornerShape(14.dp))
+                  .clip(CircleShape)
                   .clickable(role = Role.Button, onClick = onToggleMap)
                   .testTag("toggle_map_button"),
-              shape = RoundedCornerShape(14.dp),
-              color = MaterialTheme.colorScheme.surfaceContainerLowest,
-              border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+              shape = CircleShape,
+              color = MaterialTheme.colorScheme.surfaceContainerLow,
+              border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
             ) {
               Row(
                 modifier = Modifier.padding(horizontal = 14.dp),
@@ -275,18 +276,19 @@ private fun GymFilterChip(
   selected: Boolean,
   onClick: () -> Unit,
 ) {
+  val ext = UGymThemeDefaults.extendedColors
   val bgColor by
     animateColorAsState(
       targetValue =
-        if (selected) MaterialTheme.colorScheme.primary
-        else MaterialTheme.colorScheme.surfaceContainerLowest,
+        if (selected) ext.ctaContainer
+        else Color.Transparent,
       animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
       label = "gym_filter_bg",
     )
   val borderColor by
     animateColorAsState(
       targetValue =
-        if (selected) MaterialTheme.colorScheme.primary
+        if (selected) ext.ctaContainer
         else MaterialTheme.colorScheme.outlineVariant,
       animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
       label = "gym_filter_border",
@@ -294,7 +296,7 @@ private fun GymFilterChip(
   val textColor by
     animateColorAsState(
       targetValue =
-        if (selected) MaterialTheme.colorScheme.onPrimary
+        if (selected) ext.onCtaContainer
         else MaterialTheme.colorScheme.onSurfaceVariant,
       animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
       label = "gym_filter_text",
@@ -304,7 +306,7 @@ private fun GymFilterChip(
     modifier = Modifier.clip(CircleShape).clickable(role = Role.Checkbox, onClick = onClick),
     shape = CircleShape,
     color = bgColor,
-    border = BorderStroke(1.dp, borderColor),
+    border = BorderStroke(0.75.dp, borderColor),
   ) {
     Box(
       modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
@@ -440,13 +442,14 @@ private fun GymCatalogCard(
             )
           }
 
+          val ext = UGymThemeDefaults.extendedColors
           Button(
             onClick = onClick,
             shape = CircleShape,
             colors =
               ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
+                containerColor = ext.ctaContainer,
+                contentColor = ext.onCtaContainer,
               ),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
           ) {

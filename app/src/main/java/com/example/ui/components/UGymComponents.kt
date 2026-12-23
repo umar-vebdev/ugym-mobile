@@ -5,12 +5,21 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -55,12 +64,17 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -95,9 +109,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 import coil.compose.AsyncImage
 import com.example.domain.model.AppNotification
@@ -116,14 +133,11 @@ fun UGymTopBar(
   leading: (@Composable () -> Unit)? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
-  val ext = UGymThemeDefaults.extendedColors
-  val bottomEdgeColor = if (ext.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
-
   Column(
     modifier =
       modifier
         .fillMaxWidth()
-        .background(MaterialTheme.colorScheme.surface),
+        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
   ) {
     Box(
       modifier =
@@ -137,14 +151,14 @@ fun UGymTopBar(
           Modifier
             .fillMaxWidth()
             .widthIn(max = 600.dp)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Row(
           modifier = Modifier.weight(1f).padding(end = 8.dp),
           verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(10.dp),
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           if (leading != null) {
             leading()
@@ -184,7 +198,7 @@ fun UGymTopBar(
         )
       }
     }
-    HorizontalDivider(thickness = 0.5.dp, color = bottomEdgeColor)
+    HorizontalDivider(thickness = 0.75.dp, color = MaterialTheme.colorScheme.outlineVariant)
   }
 }
 
@@ -209,19 +223,17 @@ fun UGymNotificationsSheet(
         color = MaterialTheme.colorScheme.onSurface,
       )
       if (notifications.isEmpty()) {
-        UGymCard(modifier = Modifier.fillMaxWidth()) {
-          Text(
-            text = "Пока нет уведомлений",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(16.dp),
-          )
-        }
+        Text(
+          text = "Пока нет уведомлений",
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(vertical = 18.dp),
+        )
       } else {
-        notifications.forEach { notification ->
-          UGymCard(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+          notifications.forEachIndexed { idx, notification ->
             Column(
-              modifier = Modifier.padding(14.dp),
+              modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
               verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Row(
@@ -247,6 +259,9 @@ fun UGymNotificationsSheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
             }
+            if (idx < notifications.lastIndex) {
+              HorizontalDivider(thickness = 0.75.dp, color = MaterialTheme.colorScheme.outlineVariant)
+            }
           }
         }
       }
@@ -262,26 +277,19 @@ fun UGymCard(
   onClick: (() -> Unit)? = null,
   content: @Composable () -> Unit,
 ) {
-  val ext = UGymThemeDefaults.extendedColors
-  val shape = RoundedCornerShape(20.dp)
+  val shape = RoundedCornerShape(16.dp)
   val clickModifier =
     if (onClick != null) {
       Modifier.clickable(role = Role.Button, onClick = onClick)
     } else {
       Modifier
     }
-  val resolvedBorder =
-    when {
-      borderColor != null && borderColor != MaterialTheme.colorScheme.outlineVariant ->
-        BorderStroke(1.dp, borderColor)
-      !ext.isDark -> BorderStroke(0.5.dp, Color(0x0F000000))
-      else -> null
-    }
+  val resolvedBorder = BorderStroke(0.75.dp, borderColor ?: MaterialTheme.colorScheme.outlineVariant)
   Surface(
     modifier = modifier.clip(shape).then(clickModifier),
     shape = shape,
     color = containerColor,
-    shadowElevation = if (ext.isDark) 0.dp else 1.dp,
+    shadowElevation = 0.dp,
     border = resolvedBorder,
     content = content,
   )
@@ -608,13 +616,14 @@ fun SlidingPillSwitcher(
 
   val pillHeight = if (compact) 28.dp else 36.dp
   val horizontalPad = if (compact) 12.dp else 16.dp
+  val ext = UGymThemeDefaults.extendedColors
 
   Box(
     modifier =
       modifier
         .clip(CircleShape)
         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+        .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
         .padding(3.dp),
   ) {
     if (animatedW > 1f) {
@@ -625,7 +634,7 @@ fun SlidingPillSwitcher(
             .width(with(density) { animatedW.toDp() })
             .height(pillHeight)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary),
+            .background(ext.ctaContainer),
       )
     }
 
@@ -644,7 +653,7 @@ fun SlidingPillSwitcher(
           animateColorAsState(
             targetValue =
               if (active) {
-                MaterialTheme.colorScheme.onPrimary
+                ext.onCtaContainer
               } else {
                 MaterialTheme.colorScheme.onSurfaceVariant
               },
@@ -695,94 +704,76 @@ fun SegmentedTabBar(
   useBorderedTrack: Boolean = true,
 ) {
   val safeIndex = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-  val tabGap = 4.dp
-  val tabHeight = 38.dp
+  val tabHeight = 42.dp
 
-  BoxWithConstraints(
-    modifier =
-      modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(14.dp))
-        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-        .then(
-          if (useBorderedTrack) {
-            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-          } else {
-            Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(14.dp))
-          },
+  Column(modifier = modifier.fillMaxWidth()) {
+    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+      val count = tabs.size.coerceAtLeast(1)
+      val slotWidth = maxWidth / count
+      val indicatorWidth = (slotWidth * 0.56f).coerceIn(36.dp, 76.dp)
+      val indicatorOffset by
+        animateDpAsState(
+          targetValue = slotWidth * safeIndex + (slotWidth - indicatorWidth) / 2f,
+          animationSpec =
+            spring(
+              dampingRatio = Spring.DampingRatioNoBouncy,
+              stiffness = Spring.StiffnessMediumLow,
+            ),
+          label = "x_tab_indicator_offset",
         )
-        .padding(4.dp),
-  ) {
-    val count = tabs.size.coerceAtLeast(1)
-    val slotWidth = (maxWidth - tabGap * (count - 1)) / count
-    val indicatorOffset by
-      animateDpAsState(
-        targetValue = (slotWidth + tabGap) * safeIndex,
-        animationSpec =
-          spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMediumLow,
-          ),
-        label = "segmented_tab_indicator_offset",
-      )
 
-    // Smooth sliding Tactile Matte Pill indicator
-    val ext = UGymThemeDefaults.extendedColors
-    val pillBg = if (ext.isDark) Color(0xFF2A2D35) else Color(0xFFEFECE6)
-    val pillBorder = if (ext.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-    Box(
-      modifier =
-        Modifier
-          .offset(x = indicatorOffset)
-          .width(slotWidth)
-          .height(tabHeight)
-          .clip(RoundedCornerShape(10.dp))
-          .background(pillBg)
-          .border(1.dp, pillBorder, RoundedCornerShape(10.dp)),
-    )
-
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(tabGap),
-    ) {
-      tabs.forEachIndexed { index, title ->
-        val active = index == safeIndex
-        val textColor by
-          animateColorAsState(
-            targetValue =
-              if (active) {
-                MaterialTheme.colorScheme.onSurface
-              } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-              },
-            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
-            label = "segmented_tab_text_color_$index",
-          )
-        Box(
-          modifier =
-            Modifier
-              .weight(1f)
-              .height(tabHeight)
-              .clip(RoundedCornerShape(10.dp))
-              .semantics { selected = active }
-              .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                role = Role.Tab,
-              ) { onSelect(index) }
-              .padding(horizontal = 8.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(
-            text = title,
-            style = MaterialTheme.typography.labelMedium,
-            color = textColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-          )
+      Row(modifier = Modifier.fillMaxWidth()) {
+        tabs.forEachIndexed { index, title ->
+          val active = index == safeIndex
+          val textColor by
+            animateColorAsState(
+              targetValue =
+                if (active) {
+                  MaterialTheme.colorScheme.onSurface
+                } else {
+                  MaterialTheme.colorScheme.onSurfaceVariant
+                },
+              animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+              label = "x_tab_text_color_$index",
+            )
+          Box(
+            modifier =
+              Modifier
+                .weight(1f)
+                .height(tabHeight)
+                .semantics { selected = active }
+                .clickable(
+                  interactionSource = remember { MutableInteractionSource() },
+                  indication = null,
+                  role = Role.Tab,
+                ) { onSelect(index) }
+                .padding(horizontal = 6.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = title,
+              style = MaterialTheme.typography.labelLarge,
+              color = textColor,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
         }
       }
+
+      // Signature X Blue sliding underline pill
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.BottomStart)
+            .offset(x = indicatorOffset)
+            .width(indicatorWidth)
+            .height(3.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+      )
     }
+    HorizontalDivider(thickness = 0.75.dp, color = MaterialTheme.colorScheme.outlineVariant)
   }
 }
 
@@ -875,29 +866,20 @@ fun UGymBottomBar(
   onSelectTab: (BottomNavTab) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val ext = UGymThemeDefaults.extendedColors
   val haptic = LocalHapticFeedback.current
   val density = LocalDensity.current
   val tabs = BottomNavTab.entries
   val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
   val latestOnSelectTab by rememberUpdatedState(onSelectTab)
 
-  val dockShape = RoundedCornerShape(28.dp)
-  val dockBg = if (ext.isDark) Color(0xFF1B1D22) else Color.White
-  val dockBorder =
-    if (ext.isDark) {
-      BorderStroke(1.dp, Color.White.copy(alpha = 0.07f))
-    } else {
-      BorderStroke(1.dp, Color.Black.copy(alpha = 0.07f))
-    }
-  val mattePillBg = if (ext.isDark) Color(0xFF2A2D35) else Color(0xFFEFECE6)
-  val mattePillBorder = if (ext.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
-
   var isDragging by remember { mutableStateOf(false) }
   var dragOffsetPx by remember { mutableFloatStateOf(0f) }
   var hoveredIndex by remember(selectedIndex) { mutableIntStateOf(selectedIndex) }
   val activeVisualIndex = if (isDragging) hoveredIndex else selectedIndex
 
+  val ext = UGymThemeDefaults.extendedColors
+
+  // Floating rounded island dock with smooth draggable capsule indicator
   Box(
     modifier =
       modifier
@@ -908,16 +890,13 @@ fun UGymBottomBar(
   ) {
     Surface(
       modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
-      shape = dockShape,
-      color = dockBg,
-      shadowElevation = if (ext.isDark) 12.dp else 8.dp,
-      border = dockBorder,
+      shape = CircleShape,
+      color = if (ext.isDark) Color(0xF20D0F12) else Color(0xF7FFFFFF),
+      border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+      shadowElevation = if (ext.isDark) 0.dp else 8.dp,
     ) {
       BoxWithConstraints(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 5.dp, vertical = 5.dp),
+        modifier = Modifier.fillMaxWidth().padding(5.dp),
       ) {
         val count = tabs.size
         val slotWidthDp = maxWidth / count
@@ -937,26 +916,14 @@ fun UGymBottomBar(
                   stiffness = Spring.StiffnessMedium,
                 )
               },
-            label = "bottom_bar_pill_offset",
-          )
-        val pillScaleX by
-          animateFloatAsState(
-            targetValue = if (isDragging) 1.06f else 1f,
-            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-            label = "bottom_bar_pill_scale_x",
-          )
-        val pillScaleY by
-          animateFloatAsState(
-            targetValue = if (isDragging) 1.03f else 1f,
-            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
-            label = "bottom_bar_pill_scale_y",
+            label = "island_dock_offset",
           )
 
         Box(
           modifier =
             Modifier
               .fillMaxWidth()
-              .height(52.dp)
+              .height(54.dp)
               .pointerInput(count, slotWidthPx) {
                 detectHorizontalDragGestures(
                   onDragStart = { startOffset ->
@@ -987,23 +954,25 @@ fun UGymBottomBar(
                 )
               },
         ) {
-          // Draggable Tactile Matte Pill (Option 1: Revolut / Linear / Oura style)
+          // Concentric full-capsule indicator (R_inner = R_outer - 5dp)
           Box(
             modifier =
               Modifier
                 .offset { IntOffset(animatedOffsetPx.roundToInt(), 0) }
                 .width(slotWidthDp)
-                .height(52.dp)
-                .graphicsLayer {
-                  scaleX = pillScaleX
-                  scaleY = pillScaleY
-                }
-                .clip(RoundedCornerShape(22.dp))
-                .background(mattePillBg)
-                .border(1.dp, mattePillBorder, RoundedCornerShape(22.dp)),
+                .height(54.dp)
+                .clip(CircleShape)
+                .background(
+                  if (isDragging) MaterialTheme.colorScheme.surfaceContainerLow
+                  else Color.Transparent,
+                )
+                .border(
+                  width = 1.dp,
+                  color = ext.accentSoftBorder,
+                  shape = CircleShape,
+                ),
           )
 
-          // 5 Tab Items cleanly laid out without extra per-button rings
           Row(
             modifier = Modifier.fillMaxWidth().height(54.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
@@ -1076,7 +1045,7 @@ private fun RowScope.BottomNavItem(
         } else {
           MaterialTheme.colorScheme.onSurfaceVariant
         },
-      animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+      animationSpec = tween(durationMillis = 160, easing = FastOutSlowInEasing),
       label = "nav_item_color_$testTag",
     )
   val interactionSource = remember { MutableInteractionSource() }
@@ -1088,12 +1057,11 @@ private fun RowScope.BottomNavItem(
       Modifier
         .weight(1f)
         .height(54.dp)
-        .padding(horizontal = 2.dp)
         .graphicsLayer {
           scaleX = pressScale
           scaleY = pressScale
         }
-        .clip(RoundedCornerShape(24.dp))
+        .clip(CircleShape)
         .testTag(testTag)
         .semantics { this.selected = selected }
         .clickable(
@@ -1102,7 +1070,7 @@ private fun RowScope.BottomNavItem(
           role = Role.Tab,
           onClick = onClick,
         )
-        .padding(vertical = 4.dp),
+        .padding(start = 6.dp, end = 6.dp, top = 4.dp, bottom = 6.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
     verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
   ) {
@@ -1110,11 +1078,11 @@ private fun RowScope.BottomNavItem(
       imageVector = icon,
       contentDescription = label,
       tint = color,
-      modifier = Modifier.size(22.dp),
+      modifier = Modifier.size(19.dp),
     )
     Text(
       text = label,
-      style = MaterialTheme.typography.labelSmall,
+      style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, lineHeight = 11.sp),
       color = color,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
@@ -1176,6 +1144,433 @@ fun DynamicQrMatrixCanvas(
           )
         }
       }
+    }
+  }
+}
+
+
+@Composable
+fun UGymFormSheetHeader(
+  title: String,
+  subtitle: String? = null,
+) {
+  Column(
+    modifier = Modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(4.dp),
+  ) {
+    Text(
+      text = title,
+      style = MaterialTheme.typography.headlineMedium,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
+    if (!subtitle.isNullOrBlank()) {
+      Text(
+        text = subtitle,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    HorizontalDivider(
+      modifier = Modifier.padding(top = 10.dp),
+      color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+    )
+  }
+}
+
+@Composable
+fun UGymFormSection(
+  title: String,
+  modifier: Modifier = Modifier,
+  content: @Composable () -> Unit,
+) {
+  Column(
+    modifier = modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    Text(
+      text = title.uppercase(),
+      style = MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    content()
+  }
+}
+
+@Composable
+fun UGymFormField(
+  value: String,
+  onValueChange: (String) -> Unit,
+  modifier: Modifier = Modifier,
+  label: String? = null,
+  placeholder: String? = null,
+  leadingIcon: ImageVector? = null,
+  keyboardType: KeyboardType = KeyboardType.Text,
+  visualTransformation: VisualTransformation = VisualTransformation.None,
+  singleLine: Boolean = true,
+  fieldModifier: Modifier = Modifier,
+) {
+  Column(
+    modifier = modifier.fillMaxWidth(),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    if (!label.isNullOrBlank()) {
+      Text(
+        text = label,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    OutlinedTextField(
+      value = value,
+      onValueChange = onValueChange,
+      placeholder =
+        if (!placeholder.isNullOrBlank()) {
+          {
+            Text(
+              text = placeholder,
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+        } else {
+          null
+        },
+      leadingIcon =
+        if (leadingIcon != null) {
+          {
+            Icon(
+              imageVector = leadingIcon,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.size(19.dp),
+            )
+          }
+        } else {
+          null
+        },
+      singleLine = singleLine,
+      keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+      visualTransformation = visualTransformation,
+      shape = RoundedCornerShape(12.dp),
+      textStyle = MaterialTheme.typography.bodyMedium,
+      colors =
+        OutlinedTextFieldDefaults.colors(
+          focusedContainerColor = MaterialTheme.colorScheme.surface,
+          unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+          focusedBorderColor = MaterialTheme.colorScheme.primary,
+          unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+          focusedTextColor = MaterialTheme.colorScheme.onSurface,
+          unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+          cursorColor = MaterialTheme.colorScheme.primary,
+        ),
+      modifier = Modifier.fillMaxWidth().then(fieldModifier),
+    )
+  }
+}
+
+@Composable
+fun UGymFormActions(
+  cancelText: String,
+  confirmText: String,
+  onCancel: () -> Unit,
+  onConfirm: () -> Unit,
+  confirmEnabled: Boolean = true,
+  modifier: Modifier = Modifier,
+) {
+  Row(
+    modifier = modifier.fillMaxWidth().padding(top = 6.dp),
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    UGymSecondaryButton(
+      text = cancelText,
+      onClick = onCancel,
+      modifier = Modifier.weight(1f),
+    )
+    UGymPrimaryButton(
+      text = confirmText,
+      onClick = onConfirm,
+      enabled = confirmEnabled,
+      modifier = Modifier.weight(1.25f),
+    )
+  }
+}
+
+/**
+ * Signature X monochrome inverse CTA pill button (white on dark, black on light)
+ * with subtle press-scale animation and haptic feedback.
+ */
+@Composable
+fun UGymPrimaryButton(
+  text: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  leadingIcon: ImageVector? = null,
+  height: androidx.compose.ui.unit.Dp = 46.dp,
+) {
+  val ext = UGymThemeDefaults.extendedColors
+  val haptic = LocalHapticFeedback.current
+  val interactionSource = remember { MutableInteractionSource() }
+  val pressed by interactionSource.collectIsPressedAsState()
+  val scale by animateFloatAsState(if (pressed && enabled) 0.97f else 1f, label = "cta_scale")
+
+  Button(
+    onClick = {
+      haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+      onClick()
+    },
+    enabled = enabled,
+    interactionSource = interactionSource,
+    shape = CircleShape,
+    colors =
+      ButtonDefaults.buttonColors(
+        containerColor = ext.ctaContainer,
+        contentColor = ext.onCtaContainer,
+        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+      ),
+    contentPadding = PaddingValues(horizontal = 16.dp),
+    modifier =
+      modifier
+        .height(height)
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        },
+  ) {
+    if (leadingIcon != null) {
+      Icon(
+        imageVector = leadingIcon,
+        contentDescription = null,
+        modifier = Modifier.size(18.dp),
+      )
+      Spacer(modifier = Modifier.width(6.dp))
+    }
+    Text(
+      text = text,
+      style = MaterialTheme.typography.labelLarge,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+  }
+}
+
+/**
+ * Signature X outlined pill secondary button.
+ */
+@Composable
+fun UGymSecondaryButton(
+  text: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  enabled: Boolean = true,
+  leadingIcon: ImageVector? = null,
+  iconTint: Color = MaterialTheme.colorScheme.onSurface,
+  height: androidx.compose.ui.unit.Dp = 46.dp,
+) {
+  val interactionSource = remember { MutableInteractionSource() }
+  val pressed by interactionSource.collectIsPressedAsState()
+  val scale by animateFloatAsState(if (pressed && enabled) 0.97f else 1f, label = "sec_cta_scale")
+
+  Surface(
+    modifier =
+      modifier
+        .height(height)
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
+        .clip(CircleShape)
+        .clickable(
+          interactionSource = interactionSource,
+          indication = ripple(),
+          enabled = enabled,
+          role = Role.Button,
+          onClick = onClick,
+        ),
+    shape = CircleShape,
+    color = Color.Transparent,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 14.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.Center,
+    ) {
+      if (leadingIcon != null) {
+        Icon(
+          imageVector = leadingIcon,
+          contentDescription = null,
+          tint = iconTint,
+          modifier = Modifier.size(17.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+      }
+      Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
+}
+
+/**
+ * Signature #4: Subtle breathing live status dot (active pass / live workout).
+ */
+@Composable
+fun LiveStatusDot(
+  color: Color,
+  modifier: Modifier = Modifier,
+) {
+  val transition = rememberInfiniteTransition(label = "live_status_dot")
+  val haloAlpha by
+    transition.animateFloat(
+      initialValue = 0.14f,
+      targetValue = 0.42f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = 1500, easing = LinearEasing),
+          repeatMode = RepeatMode.Reverse,
+        ),
+      label = "live_dot_alpha",
+    )
+  val haloScale by
+    transition.animateFloat(
+      initialValue = 0.85f,
+      targetValue = 1.2f,
+      animationSpec =
+        infiniteRepeatable(
+          animation = tween(durationMillis = 1500, easing = LinearEasing),
+          repeatMode = RepeatMode.Reverse,
+        ),
+      label = "live_dot_scale",
+    )
+
+  Box(
+    modifier = modifier.size(14.dp),
+    contentAlignment = Alignment.Center,
+  ) {
+    Box(
+      modifier =
+        Modifier
+          .size(12.dp)
+          .graphicsLayer {
+            scaleX = haloScale
+            scaleY = haloScale
+            alpha = haloAlpha
+          }
+          .clip(CircleShape)
+          .background(color),
+    )
+    Box(
+      modifier =
+        Modifier
+          .size(6.dp)
+          .clip(CircleShape)
+          .background(color),
+    )
+  }
+}
+
+/**
+ * Signature #3: Precision 2.5dp Strava/Whoop-inspired thin animated progress bar.
+ */
+@Composable
+fun XThinProgressBar(
+  progress: Float,
+  modifier: Modifier = Modifier,
+  fillColor: Color = MaterialTheme.colorScheme.primary,
+  trackColor: Color = MaterialTheme.colorScheme.outlineVariant,
+) {
+  val animatedProgress by
+    animateFloatAsState(
+      targetValue = progress.coerceIn(0f, 1f),
+      animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
+      label = "x_thin_progress",
+    )
+  Box(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .height(3.dp)
+        .clip(CircleShape)
+        .background(trackColor),
+  ) {
+    if (animatedProgress > 0f) {
+      Box(
+        modifier =
+          Modifier
+            .fillMaxHeight()
+            .fillMaxWidth(animatedProgress.coerceAtLeast(0.03f))
+            .clip(CircleShape)
+            .background(fillColor),
+      )
+    }
+  }
+}
+
+/**
+ * Signature #2: X Threads style row with a status node and vertical connecting thread line.
+ */
+@Composable
+fun XThreadRow(
+  isFirst: Boolean,
+  isLast: Boolean,
+  nodeColor: Color,
+  modifier: Modifier = Modifier,
+  nodeContent: (@Composable () -> Unit)? = null,
+  content: @Composable () -> Unit,
+) {
+  val lineColor = MaterialTheme.colorScheme.outlineVariant
+  Row(
+    modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    // Left thread rail
+    Column(
+      modifier = Modifier.width(28.dp).fillMaxHeight(),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      // Top connector
+      Box(
+        modifier =
+          Modifier
+            .width(1.5.dp)
+            .height(14.dp)
+            .background(if (isFirst) Color.Transparent else lineColor),
+      )
+      // Status node
+      if (nodeContent != null) {
+        nodeContent()
+      } else {
+        Box(
+          modifier =
+            Modifier
+              .size(10.dp)
+              .clip(CircleShape)
+              .background(nodeColor),
+        )
+      }
+      // Bottom connector
+      Box(
+        modifier =
+          Modifier
+            .width(1.5.dp)
+            .weight(1f)
+            .background(if (isLast) Color.Transparent else lineColor),
+      )
+    }
+
+    // Right content
+    Box(
+      modifier = Modifier.weight(1f).padding(top = 6.dp, bottom = if (isLast) 4.dp else 14.dp),
+    ) {
+      content()
     }
   }
 }

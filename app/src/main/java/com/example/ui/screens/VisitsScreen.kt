@@ -39,6 +39,7 @@ import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
 import com.example.ui.components.WarningBadge
+import com.example.ui.components.XThreadRow
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.theme.UGymThemeDefaults
@@ -116,22 +117,22 @@ fun VisitsScreen(
         )
       }
 
-      // Tab Content
+      // Tab Content — X Threads timeline for Visits & Receipts
       item {
         DirectionalTabContent(selectedIndex = selectedTab, label = "visits_receipts_switch") { tab ->
-          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+          Column {
             if (tab == 0) {
-              filteredVisits.forEach { visit ->
-                UGymCard(modifier = Modifier.fillMaxWidth()) {
-                  Row(
-                    modifier = Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = if (visit.isCancelled) Alignment.Top else Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                  ) {
+              filteredVisits.forEachIndexed { idx, visit ->
+                val nodeColor = if (visit.isCancelled) ext.warning else ext.success
+                XThreadRow(
+                  isFirst = idx == 0,
+                  isLast = idx == filteredVisits.lastIndex,
+                  nodeColor = nodeColor,
+                  nodeContent = {
                     Box(
                       modifier =
                         Modifier
-                          .size(40.dp)
+                          .size(26.dp)
                           .clip(CircleShape)
                           .background(if (visit.isCancelled) ext.warningContainer else ext.successContainer)
                           .border(
@@ -144,52 +145,58 @@ fun VisitsScreen(
                       Icon(
                         imageVector = if (visit.isCancelled) Icons.Outlined.Replay else Icons.Outlined.CheckCircle,
                         contentDescription = null,
-                        tint = if (visit.isCancelled) ext.warning else ext.success,
-                        modifier = Modifier.size(19.dp),
+                        tint = nodeColor,
+                        modifier = Modifier.size(14.dp),
                       )
                     }
-
-                    Column(
-                      modifier = Modifier.weight(1f),
-                      verticalArrangement = Arrangement.spacedBy(4.dp),
+                  },
+                ) {
+                  Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.SpaceBetween,
+                      verticalAlignment = Alignment.CenterVertically,
                     ) {
-                      Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                      ) {
-                        Text(
-                          text = visit.gymName,
-                          style = MaterialTheme.typography.titleMedium,
-                          color = MaterialTheme.colorScheme.onSurface,
-                          modifier = Modifier.weight(1f).padding(end = 8.dp),
-                        )
-                        if (visit.isCancelled) {
-                          WarningBadge(text = strings.statusCancelled)
-                        } else {
-                          SuccessBadge(text = strings.statusCredited)
-                        }
-                      }
                       Text(
-                        text =
-                          if (visit.isCancelled && !visit.note.isNullOrBlank()) {
-                            "${visit.timestampLabel} · ${visit.note}"
-                          } else {
-                            "${visit.timestampLabel} · ${visit.methodLabel}"
-                          },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = visit.gymName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                       )
+                      if (visit.isCancelled) {
+                        WarningBadge(text = strings.statusCancelled)
+                      } else {
+                        SuccessBadge(text = strings.statusCredited)
+                      }
                     }
+                    Text(
+                      text =
+                        if (visit.isCancelled && !visit.note.isNullOrBlank()) {
+                          "${visit.timestampLabel} · ${visit.note}"
+                        } else {
+                          "${visit.timestampLabel} · ${visit.methodLabel}"
+                        },
+                      style = MaterialTheme.typography.bodySmall,
+                      color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                   }
                 }
               }
             } else {
-              filteredReceipts.forEach { receipt ->
-                UGymCard(modifier = Modifier.fillMaxWidth()) {
+              filteredReceipts.forEachIndexed { idx, receipt ->
+                val nodeColor =
+                  if (receipt.isPendingRequest) ext.warning else MaterialTheme.colorScheme.primary
+                XThreadRow(
+                  isFirst = idx == 0,
+                  isLast = idx == filteredReceipts.lastIndex,
+                  nodeColor = nodeColor,
+                ) {
                   Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                   ) {
                     Row(
                       modifier = Modifier.fillMaxWidth(),

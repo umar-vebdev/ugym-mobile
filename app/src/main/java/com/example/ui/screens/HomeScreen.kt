@@ -58,11 +58,15 @@ import androidx.compose.ui.util.lerp
 import com.example.domain.model.MembershipPass
 import com.example.domain.model.PassLimitType
 import com.example.ui.components.AsyncOrLocalImage
+import com.example.ui.components.LiveStatusDot
 import com.example.ui.components.PhotoOverlayPill
 import com.example.ui.components.SlidingPillSwitcher
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
+import com.example.ui.components.UGymPrimaryButton
+import com.example.ui.components.UGymSecondaryButton
 import com.example.ui.components.WarningBadge
+import com.example.ui.components.XThinProgressBar
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.theme.UGymThemeDefaults
@@ -281,27 +285,12 @@ fun HomeScreen(
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                   textAlign = TextAlign.Center,
                 )
-                Button(
+                UGymPrimaryButton(
+                  text = "Открыть каталог залов",
                   onClick = onOpenGyms,
-                  modifier = Modifier.fillMaxWidth().height(46.dp),
-                  shape = RoundedCornerShape(12.dp),
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = MaterialTheme.colorScheme.primary,
-                      contentColor = MaterialTheme.colorScheme.onPrimary,
-                    ),
-                ) {
-                  Icon(
-                    imageVector = Icons.Outlined.Explore,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                  )
-                  Text(
-                    text = "Открыть каталог залов",
-                    style = MaterialTheme.typography.labelLarge,
-                    modifier = Modifier.padding(start = 8.dp),
-                  )
-                }
+                  leadingIcon = Icons.Outlined.Explore,
+                  modifier = Modifier.fillMaxWidth(),
+                )
               }
             }
           }
@@ -576,10 +565,11 @@ private fun HeroMembershipPassCard(
   onOpenMyQr: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val cardSurface = MaterialTheme.colorScheme.surfaceContainerLowest
+  val accent = MaterialTheme.colorScheme.primary
+  val ext = UGymThemeDefaults.extendedColors
   UGymCard(modifier = modifier.fillMaxWidth()) {
     Column {
-      // Hero Photo with Dark Bottom Gradient matching Figma 21:2
+      // Hero Photo fading into accent color at the bottom
       Box(modifier = Modifier.fillMaxWidth().height(128.dp)) {
         AsyncOrLocalImage(
           localRes = pass.imageRes,
@@ -595,9 +585,9 @@ private fun HeroMembershipPassCard(
                 Brush.verticalGradient(
                   colors =
                     listOf(
-                      Color.Black.copy(alpha = 0.15f),
-                      Color.Black.copy(alpha = 0.50f),
-                      cardSurface,
+                      Color.Transparent,
+                      accent.copy(alpha = 0.35f),
+                      accent,
                     ),
                 ),
               ),
@@ -611,10 +601,16 @@ private fun HeroMembershipPassCard(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          SuccessBadge(
-            text = pass.statusLabel.ifBlank { strings.statusActive },
-            overPhoto = true,
-          )
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            LiveStatusDot(color = ext.success)
+            SuccessBadge(
+              text = pass.statusLabel.ifBlank { strings.statusActive },
+              overPhoto = true,
+            )
+          }
           PhotoOverlayPill(text = pass.validUntilLabel)
         }
         val titleText =
@@ -622,7 +618,7 @@ private fun HeroMembershipPassCard(
         Text(
           text = titleText,
           style = MaterialTheme.typography.headlineMedium,
-          color = Color(0xFFE4E6EB),
+          color = Color.White,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
           modifier =
@@ -678,77 +674,29 @@ private fun HeroMembershipPassCard(
           }
         }
 
-        // Remaining Progress Bar (Figma 21:2)
-        Box(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .height(6.dp)
-              .clip(CircleShape)
-              .background(MaterialTheme.colorScheme.surfaceContainer),
-        ) {
-          Box(
-            modifier =
-              Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(pass.progressFraction.coerceIn(0.06f, 1f))
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary),
-          )
-        }
+        // Precision thin progress bar (Whoop/Strava × X)
+        XThinProgressBar(
+          progress = pass.progressFraction.coerceIn(0.06f, 1f),
+          fillColor = MaterialTheme.colorScheme.primary,
+        )
 
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Button(
+          UGymPrimaryButton(
+            text = strings.btnGymScanner,
             onClick = onOpenScanner,
-            modifier = Modifier.weight(1f).height(46.dp).testTag("hero_scanner_button"),
-            shape = RoundedCornerShape(12.dp),
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-              ),
-            contentPadding = PaddingValues(horizontal = 10.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.QrCodeScanner,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
-            )
-            Text(
-              text = strings.btnGymScanner,
-              style = MaterialTheme.typography.labelMedium,
-              maxLines = 1,
-              modifier = Modifier.padding(start = 6.dp),
-            )
-          }
+            leadingIcon = Icons.Outlined.QrCodeScanner,
+            modifier = Modifier.weight(1f).testTag("hero_scanner_button"),
+          )
 
-          OutlinedButton(
+          UGymSecondaryButton(
+            text = strings.btnMyQr,
             onClick = onOpenMyQr,
-            modifier = Modifier.weight(1f).height(46.dp).testTag("hero_my_qr_button"),
-            shape = RoundedCornerShape(12.dp),
-            colors =
-              ButtonDefaults.outlinedButtonColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-              ),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            contentPadding = PaddingValues(horizontal = 10.dp),
-          ) {
-            Icon(
-              imageVector = Icons.Outlined.QrCode2,
-              contentDescription = null,
-              modifier = Modifier.size(18.dp),
-            )
-            Text(
-              text = strings.btnMyQr,
-              style = MaterialTheme.typography.labelMedium,
-              maxLines = 1,
-              modifier = Modifier.padding(start = 6.dp),
-            )
-          }
+            leadingIcon = Icons.Outlined.QrCode2,
+            modifier = Modifier.weight(1f).testTag("hero_my_qr_button"),
+          )
         }
       }
     }

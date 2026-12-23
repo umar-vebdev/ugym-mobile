@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -27,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -36,14 +38,18 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +71,10 @@ import com.example.ui.components.FeedbackCategory
 import com.example.ui.components.HeaderActionPill
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymCircleIconButton
+import com.example.ui.components.UGymFormActions
+import com.example.ui.components.UGymFormField
+import com.example.ui.components.UGymFormSection
+import com.example.ui.components.UGymFormSheetHeader
 import com.example.ui.components.UGymPopupDialog
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
@@ -95,7 +105,7 @@ internal fun catalogMuscleLabel(code: String): String =
     else -> code
   }
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun ExerciseCatalogScreen(
   state: UGymUiState,
@@ -122,43 +132,48 @@ fun ExerciseCatalogScreen(
   var customEquipment by remember { mutableStateOf("Штанга") }
 
   if (showCustomDialog) {
-    UGymPopupDialog(
-      title = "Своё упражнение",
-      description = "Добавьте упражнение в справочник — его сразу можно выбрать в план.",
-      category = FeedbackCategory.INFO,
-      confirmText = strings.saveButton,
-      cancelText = strings.cancelButton,
-      iconOverride = Icons.Outlined.FitnessCenter,
-      onConfirm = {
-        val clean = customName.trim()
-        if (clean.isNotEmpty()) {
-          onCreateCustomExercise(clean, customMuscle, customEquipment.trim().ifEmpty { "Своё" })
-          customName = ""
-          showCustomDialog = false
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+      onDismissRequest = { showCustomDialog = false },
+      sheetState = sheetState,
+      containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+      shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
+      ) {
+        UGymFormSheetHeader(
+          title = "Своё упражнение",
+          subtitle = "Добавьте упражнение в справочник — его сразу можно выбрать в план",
+        )
+
+        UGymFormSection(title = "Основные параметры") {
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            UGymFormField(
+              value = customName,
+              onValueChange = { customName = it },
+              label = "Название упражнения",
+              placeholder = "Например: Жим гантелей под углом",
+              leadingIcon = Icons.Outlined.FitnessCenter,
+              fieldModifier = Modifier.testTag("custom_exercise_name_input"),
+            )
+            UGymFormField(
+              value = customEquipment,
+              onValueChange = { customEquipment = it },
+              label = "Оборудование",
+              placeholder = "Штанга, гантели, тренажёр...",
+            )
+          }
         }
-      },
-      onDismiss = { showCustomDialog = false },
-      content = {
-        Column(
-          modifier = Modifier.fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          OutlinedTextField(
-            value = customName,
-            onValueChange = { customName = it },
-            label = { Text("Название упражнения") },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().testTag("custom_exercise_name_input"),
-          )
-          OutlinedTextField(
-            value = customEquipment,
-            onValueChange = { customEquipment = it },
-            label = { Text("Оборудование") },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth(),
-          )
+
+        UGymFormSection(title = "Группа мышц") {
           FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -173,14 +188,8 @@ fun ExerciseCatalogScreen(
                       if (active) MaterialTheme.colorScheme.primary
                       else MaterialTheme.colorScheme.surfaceContainerLow,
                     )
-                    .border(
-                      1.dp,
-                      if (active) MaterialTheme.colorScheme.primary
-                      else MaterialTheme.colorScheme.outlineVariant,
-                      CircleShape,
-                    )
                     .clickable { customMuscle = code }
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 13.dp, vertical = 7.dp),
               ) {
                 Text(
                   text = label,
@@ -193,8 +202,23 @@ fun ExerciseCatalogScreen(
             }
           }
         }
-      },
-    )
+
+        UGymFormActions(
+          cancelText = strings.cancelButton,
+          confirmText = strings.saveButton,
+          confirmEnabled = customName.trim().isNotEmpty(),
+          onCancel = { showCustomDialog = false },
+          onConfirm = {
+            val clean = customName.trim()
+            if (clean.isNotEmpty()) {
+              onCreateCustomExercise(clean, customMuscle, customEquipment.trim().ifEmpty { "Своё" })
+              customName = ""
+              showCustomDialog = false
+            }
+          },
+        )
+      }
+    }
   }
 
   val filteredExercises =

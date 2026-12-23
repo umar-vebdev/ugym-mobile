@@ -567,6 +567,7 @@ private fun UGymAppContent(
             onDeletePlan = viewModel::deleteWorkoutPlan,
             onUpsertDiarySet = viewModel::upsertDiarySet,
             onRemoveDiarySet = viewModel::removeDiarySet,
+            onToggleExerciseDone = viewModel::toggleExerciseCompletedInDiary,
             onAddExtraSet = viewModel::addExtraSetToExercise,
             onRemoveExtraSet = viewModel::removeExtraSetFromExercise,
             onAdjustSets = viewModel::adjustDiarySets,

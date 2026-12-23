@@ -30,6 +30,7 @@ import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -55,6 +56,8 @@ import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
+import com.example.ui.components.UGymPrimaryButton
+import com.example.ui.components.UGymSecondaryButton
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.theme.UGymThemeDefaults
@@ -172,34 +175,21 @@ fun GymDetailScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
               ) {
-                OutlinedButton(
+                UGymSecondaryButton(
+                  text = strings.routeButton,
+                  leadingIcon = Icons.Outlined.Directions,
+                  iconTint = MaterialTheme.colorScheme.primary,
                   onClick = {
                     val uri = Uri.parse("geo:0,0?q=${Uri.encode("${gym.name} ${gym.address} Душанбе")}")
                     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }
                   },
-                  modifier = Modifier.weight(1f).height(46.dp),
-                  shape = RoundedCornerShape(12.dp),
-                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                  colors =
-                    ButtonDefaults.outlinedButtonColors(
-                      containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                      contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                  Icon(
-                    imageVector = Icons.Outlined.Directions,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(18.dp),
-                  )
-                  Text(
-                    text = strings.routeButton,
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(start = 6.dp),
-                  )
-                }
+                  modifier = Modifier.weight(1f),
+                )
 
-                OutlinedButton(
+                UGymSecondaryButton(
+                  text = strings.shareButton,
+                  leadingIcon = Icons.Outlined.Share,
+                  iconTint = MaterialTheme.colorScheme.primary,
                   onClick = {
                     val shareIntent =
                       Intent(Intent.ACTION_SEND).apply {
@@ -213,28 +203,8 @@ fun GymDetailScreen(
                       context.startActivity(Intent.createChooser(shareIntent, strings.shareButton))
                     }
                   },
-                  modifier = Modifier.weight(1f).height(46.dp),
-                  shape = RoundedCornerShape(12.dp),
-                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                  colors =
-                    ButtonDefaults.outlinedButtonColors(
-                      containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                      contentColor = MaterialTheme.colorScheme.onSurface,
-                    ),
-                ) {
-                  Icon(
-                    imageVector = Icons.Outlined.Share,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(17.dp),
-                  )
-                  Text(
-                    text = strings.shareButton,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1,
-                    modifier = Modifier.padding(start = 6.dp),
-                  )
-                }
+                  modifier = Modifier.weight(1f),
+                )
               }
             }
           }
@@ -345,70 +315,49 @@ fun GymDetailScreen(
                         }
                       }
 
-                      if (tariff.isPrimary || tariff.requested) {
+                      if (tariff.requested) {
                         Button(
-                          onClick = { onSubmitTariffRequest(tariff.id) },
-                          enabled = !tariff.requested,
+                          onClick = {},
+                          enabled = false,
                           modifier =
                             Modifier
                               .fillMaxWidth()
-                              .height(48.dp)
+                              .height(46.dp)
                               .testTag("tariff_request_${tariff.id}"),
-                          shape = RoundedCornerShape(12.dp),
+                          shape = CircleShape,
                           colors =
-                            if (tariff.requested) {
-                              ButtonDefaults.buttonColors(
-                                disabledContainerColor = ext.successContainer,
-                                disabledContentColor = ext.onSuccessContainer,
-                              )
-                            } else {
-                              ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                              )
-                            },
-                        ) {
-                          Text(
-                            text =
-                              if (tariff.requested) {
-                                strings.btnRequestCreated
-                              } else {
-                                strings.btnSubmitRequest
-                              },
-                            style = MaterialTheme.typography.labelLarge,
-                          )
-                        }
-                      } else {
-                        OutlinedButton(
-                          onClick = { onSubmitTariffRequest(tariff.id) },
-                          modifier =
-                            Modifier
-                              .fillMaxWidth()
-                              .height(48.dp)
-                              .testTag("tariff_request_${tariff.id}"),
-                          shape = RoundedCornerShape(12.dp),
-                          border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                          colors =
-                            ButtonDefaults.outlinedButtonColors(
-                              containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                              contentColor = MaterialTheme.colorScheme.onSurface,
+                            ButtonDefaults.buttonColors(
+                              disabledContainerColor = ext.successContainer,
+                              disabledContentColor = ext.onSuccessContainer,
                             ),
                         ) {
                           Text(
-                            text = strings.btnSubmitRequest,
+                            text = strings.btnRequestCreated,
                             style = MaterialTheme.typography.labelLarge,
                           )
                         }
+                      } else if (tariff.isPrimary) {
+                        UGymPrimaryButton(
+                          text = strings.btnSubmitRequest,
+                          onClick = { onSubmitTariffRequest(tariff.id) },
+                          modifier = Modifier.fillMaxWidth().testTag("tariff_request_${tariff.id}"),
+                        )
+                      } else {
+                        UGymSecondaryButton(
+                          text = strings.btnSubmitRequest,
+                          onClick = { onSubmitTariffRequest(tariff.id) },
+                          modifier = Modifier.fillMaxWidth().testTag("tariff_request_${tariff.id}"),
+                        )
                       }
                     }
                   }
                 }
 
               1 ->
-                gym.schedule.forEach { item ->
-                  UGymCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                  gym.schedule.forEachIndexed { idx, item ->
                     Row(
-                      modifier = Modifier.fillMaxWidth().padding(16.dp),
+                      modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
                       horizontalArrangement = Arrangement.SpaceBetween,
                       verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -423,11 +372,11 @@ fun GymDetailScreen(
                           contentDescription = item.title,
                           modifier =
                             Modifier
-                              .size(40.dp)
+                              .size(42.dp)
                               .clip(CircleShape)
-                              .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                              .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                         )
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                           Text(
                             text = item.title,
                             style = MaterialTheme.typography.titleMedium,
@@ -444,7 +393,7 @@ fun GymDetailScreen(
                       Button(
                         onClick = { onBookClass(item.id) },
                         enabled = !item.booked,
-                        shape = RoundedCornerShape(12.dp),
+                        shape = CircleShape,
                         colors =
                           if (item.booked) {
                             ButtonDefaults.buttonColors(
@@ -453,11 +402,11 @@ fun GymDetailScreen(
                             )
                           } else {
                             ButtonDefaults.buttonColors(
-                              containerColor = MaterialTheme.colorScheme.primary,
-                              contentColor = MaterialTheme.colorScheme.onPrimary,
+                              containerColor = ext.ctaContainer,
+                              contentColor = ext.onCtaContainer,
                             )
                           },
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                       ) {
                         Text(
                           text = if (item.booked) strings.btnClassBooked else strings.btnBookClass,
@@ -465,15 +414,18 @@ fun GymDetailScreen(
                         )
                       }
                     }
+                    if (idx < gym.schedule.lastIndex) {
+                      HorizontalDivider(thickness = 0.75.dp, color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                   }
                 }
 
               else ->
-                gym.reviews.forEach { review ->
-                  UGymCard(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                  gym.reviews.forEachIndexed { idx, review ->
                     Column(
-                      modifier = Modifier.padding(16.dp),
-                      verticalArrangement = Arrangement.spacedBy(8.dp),
+                      modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                      verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                       Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -496,6 +448,9 @@ fun GymDetailScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
+                    }
+                    if (idx < gym.reviews.lastIndex) {
+                      HorizontalDivider(thickness = 0.75.dp, color = MaterialTheme.colorScheme.outlineVariant)
                     }
                   }
                 }

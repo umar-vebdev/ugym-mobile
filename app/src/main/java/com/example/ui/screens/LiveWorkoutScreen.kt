@@ -63,9 +63,11 @@ import androidx.compose.ui.window.Dialog
 import com.example.domain.model.WorkoutExercise
 import com.example.ui.components.AccentBadge
 import com.example.ui.components.AsyncOrLocalImage
+import com.example.ui.components.LiveStatusDot
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymCircleIconButton
+import com.example.ui.components.XThinProgressBar
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.theme.UGymThemeDefaults
@@ -167,11 +169,17 @@ fun LiveWorkoutScreen(
                   maxLines = 1,
                   overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                  text = "${formatTimerHhMmSs(state.liveElapsedSeconds)} · ${strings.liveRunning}",
-                  style = MonoTextStyles.small,
-                  color = MaterialTheme.colorScheme.primary,
-                )
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                  LiveStatusDot(color = ext.success)
+                  Text(
+                    text = "${formatTimerHhMmSs(state.liveElapsedSeconds)} · ${strings.liveRunning}",
+                    style = MonoTextStyles.small,
+                    color = MaterialTheme.colorScheme.primary,
+                  )
+                }
               }
             }
             SuccessBadge(
@@ -255,23 +263,10 @@ fun LiveWorkoutScreen(
                 }
               }
 
-              Box(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainer),
-              ) {
-                Box(
-                  modifier =
-                    Modifier
-                      .fillMaxHeight()
-                      .fillMaxWidth(restFraction)
-                      .clip(CircleShape)
-                      .background(MaterialTheme.colorScheme.primary),
-                )
-              }
+              XThinProgressBar(
+                progress = restFraction,
+                fillColor = MaterialTheme.colorScheme.primary,
+              )
             }
           }
         }

@@ -30,36 +30,37 @@ val UGymTypography =
   Typography(
     displayLarge =
       TextStyle(
-        fontFamily = SofiaSansCondensed,
+        fontFamily = Manrope,
         fontWeight = FontWeight.Bold,
-        fontSize = 40.sp,
-        lineHeight = 44.sp,
-        letterSpacing = (-0.5).sp,
+        fontSize = 36.sp,
+        lineHeight = 42.sp,
+        letterSpacing = (-0.6).sp,
       ),
     displayMedium =
       TextStyle(
-        fontFamily = SofiaSansCondensed,
+        fontFamily = Manrope,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 36.sp,
-        letterSpacing = (-0.25).sp,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        letterSpacing = (-0.4).sp,
         fontFeatureSettings = "tnum",
       ),
     headlineLarge =
       TextStyle(
-        fontFamily = SofiaSansCondensed,
+        fontFamily = Manrope,
         fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.2).sp,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.3).sp,
       ),
     headlineMedium =
       TextStyle(
-        fontFamily = SofiaSansCondensed,
+        fontFamily = Manrope,
         fontWeight = FontWeight.Bold,
-        fontSize = 22.sp,
-        lineHeight = 26.sp,
-        letterSpacing = 0.sp,
+        fontSize = 20.sp,
+        lineHeight = 25.sp,
+        letterSpacing = (-0.2).sp,
+        fontFeatureSettings = "tnum",
       ),
     titleLarge =
       TextStyle(
@@ -68,6 +69,7 @@ val UGymTypography =
         fontSize = 18.sp,
         lineHeight = 24.sp,
         letterSpacing = (-0.1).sp,
+        fontFeatureSettings = "tnum",
       ),
     titleMedium =
       TextStyle(
@@ -76,6 +78,7 @@ val UGymTypography =
         fontSize = 16.sp,
         lineHeight = 22.sp,
         letterSpacing = 0.sp,
+        fontFeatureSettings = "tnum",
       ),
     bodyLarge =
       TextStyle(

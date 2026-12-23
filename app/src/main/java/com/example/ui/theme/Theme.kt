@@ -32,6 +32,9 @@ data class UGymExtendedColors(
   val accentSoftBorder: Color,
   val accentIconBg: Color,
   val photoOverlayBg: Color,
+  // Signature X monochrome inverse CTA pill (white on dark, black on light)
+  val ctaContainer: Color,
+  val onCtaContainer: Color,
   val isDark: Boolean,
 )
 
@@ -41,16 +44,18 @@ private val LightExtendedColors =
     onSuccess = OnSuccess,
     successContainer = SuccessContainer,
     onSuccessContainer = OnSuccessContainer,
-    successBorder = Success.copy(alpha = 0.30f),
+    successBorder = Success.copy(alpha = 0.34f),
     warning = Warning,
     onWarning = OnWarning,
     warningContainer = WarningContainer,
     onWarningContainer = OnWarningContainer,
-    warningBorder = Warning.copy(alpha = 0.32f),
-    accentSoftBg = Color(0x14A85D38),
-    accentSoftBorder = Color(0x4DA85D38),
-    accentIconBg = Color(0x18A85D38),
-    photoOverlayBg = Color(0xCC121315),
+    warningBorder = Warning.copy(alpha = 0.34f),
+    accentSoftBg = Color(0x123B6FD8),
+    accentSoftBorder = Color(0x473B6FD8),
+    accentIconBg = Color(0x143B6FD8),
+    photoOverlayBg = Color(0xCC0F1419),
+    ctaContainer = Color(0xFF0F1419),
+    onCtaContainer = Color(0xFFFFFFFF),
     isDark = false,
   )
 
@@ -58,18 +63,20 @@ private val DarkExtendedColors =
   UGymExtendedColors(
     success = DarkSuccess,
     onSuccess = DarkOnSuccess,
-    successContainer = Color(0x184EBE8F),
+    successContainer = Color(0x1A34C78A),
     onSuccessContainer = DarkSuccess,
-    successBorder = Color(0x4D4EBE8F),
+    successBorder = Color(0x4734C78A),
     warning = DarkWarning,
     onWarning = DarkOnWarning,
-    warningContainer = Color(0x18E2B362),
+    warningContainer = Color(0x1AE5A93C),
     onWarningContainer = DarkWarning,
-    warningBorder = Color(0x4DE2B362),
-    accentSoftBg = Color(0x1AD4845A),
-    accentSoftBorder = Color(0x52D4845A),
-    accentIconBg = Color(0xFF2B211C),
-    photoOverlayBg = Color(0xC2121315),
+    warningBorder = Color(0x47E5A93C),
+    accentSoftBg = Color(0x166B9DFC),
+    accentSoftBorder = Color(0x4D6B9DFC),
+    accentIconBg = Color(0x1A6B9DFC),
+    photoOverlayBg = Color(0xCC000000),
+    ctaContainer = Color(0xFFEFF3F4),
+    onCtaContainer = Color(0xFF0F1419),
     isDark = true,
   )
 
@@ -175,13 +182,13 @@ fun UGymTheme(
   val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
   val softRippleConfiguration =
     RippleConfiguration(
-      color = colorScheme.primary,
+      color = colorScheme.onSurface,
       rippleAlpha =
         RippleAlpha(
-          draggedAlpha = 0.08f,
-          focusedAlpha = 0.08f,
-          hoveredAlpha = 0.06f,
-          pressedAlpha = 0.10f,
+          draggedAlpha = 0.06f,
+          focusedAlpha = 0.06f,
+          hoveredAlpha = 0.05f,
+          pressedAlpha = 0.08f,
         ),
     )
 
