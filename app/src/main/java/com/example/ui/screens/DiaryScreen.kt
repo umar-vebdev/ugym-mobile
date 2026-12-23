@@ -79,6 +79,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -92,6 +93,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -2183,8 +2186,10 @@ private fun PlanEditorModal(
 
   val listState = rememberLazyListState()
   val haptic = LocalHapticFeedback.current
+  val density = LocalDensity.current
   var draggingExerciseId by remember { mutableStateOf<Int?>(null) }
   var dragOffsetY by remember { mutableFloatStateOf(0f) }
+  val itemHeights = remember { mutableStateMapOf<Int, Int>() }
   val latestDrafts by rememberUpdatedState(draftExercises)
 
   val addedIds = remember(draftExercises) { draftExercises.map { it.exerciseId }.toSet() }
@@ -2239,6 +2244,7 @@ private fun PlanEditorModal(
 
         LazyColumn(
           state = listState,
+          userScrollEnabled = draggingExerciseId == null,
           modifier = Modifier.weight(1f).fillMaxWidth(),
           contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
           verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -2289,79 +2295,101 @@ private fun PlanEditorModal(
               }
             }
           } else {
-            itemsIndexed(draftExercises, key = { _, it -> "draft_${it.exerciseId}" }) { _, item ->
-              val isDragging = draggingExerciseId == item.exerciseId
-              val itemModifier =
-                Modifier
-                  .then(if (!isDragging) Modifier.animateItem() else Modifier)
-                  .zIndex(if (isDragging) 1f else 0f)
-                  .graphicsLayer {
-                    if (isDragging) {
-                      translationY = dragOffsetY
-                      scaleX = 1.02f
-                      scaleY = 1.02f
-                      shadowElevation = 14f
-                    }
-                  }
-                  .pointerInput(item.exerciseId) {
-                    detectDragGesturesAfterLongPress(
-                      onDragStart = {
-                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                        draggingExerciseId = item.exerciseId
-                        dragOffsetY = 0f
-                      },
-                      onDrag = { change, dragAmount ->
-                        change.consume()
-                        dragOffsetY += dragAmount.y
-                        val draggedKey = "draft_${item.exerciseId}"
-                        val visible = listState.layoutInfo.visibleItemsInfo
-                        val currentInfo = visible.firstOrNull { it.key == draggedKey } ?: return@detectDragGesturesAfterLongPress
-                        val draggedCenter = currentInfo.offset + currentInfo.size / 2f + dragOffsetY
-                        val targetInfo =
-                          visible.firstOrNull { info ->
-                            val k = info.key as? String ?: return@firstOrNull false
-                            k.startsWith("draft_") &&
-                              k != draggedKey &&
-                              draggedCenter in info.offset.toFloat()..(info.offset + info.size).toFloat()
-                          }
-                        if (targetInfo != null) {
-                          val targetId = (targetInfo.key as String).removePrefix("draft_").toIntOrNull()
-                          val currentList = latestDrafts
-                          val fromIdx = currentList.indexOfFirst { it.exerciseId == item.exerciseId }
-                          val toIdx = currentList.indexOfFirst { it.exerciseId == targetId }
-                          if (fromIdx != -1 && toIdx != -1 && fromIdx != toIdx) {
-                            val mutable = currentList.toMutableList()
-                            val moved = mutable.removeAt(fromIdx)
-                            mutable.add(toIdx, moved)
-                            draftExercises = mutable
-                            dragOffsetY -= (targetInfo.offset - currentInfo.offset)
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            item(key = "draft_exercises_group") {
+              val spacingDp = 12.dp
+              val spacingPx = with(density) { spacingDp.toPx() }
+              Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(spacingDp),
+              ) {
+                draftExercises.forEach { item ->
+                  androidx.compose.runtime.key(item.exerciseId) {
+                    val isDragging = draggingExerciseId == item.exerciseId
+                    val itemModifier =
+                      Modifier
+                        .onSizeChanged { sz -> itemHeights[item.exerciseId] = sz.height }
+                        .zIndex(if (isDragging) 1f else 0f)
+                        .graphicsLayer {
+                          if (isDragging) {
+                            translationY = dragOffsetY
+                            scaleX = 1.02f
+                            scaleY = 1.02f
+                            shadowElevation = 14f
                           }
                         }
+                        .pointerInput(item.exerciseId) {
+                          detectDragGesturesAfterLongPress(
+                            onDragStart = {
+                              haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                              draggingExerciseId = item.exerciseId
+                              dragOffsetY = 0f
+                            },
+                            onDrag = { change, dragAmount ->
+                              change.consume()
+                              val currentList = latestDrafts
+                              val fromIdx = currentList.indexOfFirst { it.exerciseId == item.exerciseId }
+                              if (fromIdx == -1) return@detectDragGesturesAfterLongPress
+
+                              val heights = currentList.map { (itemHeights[it.exerciseId] ?: 160).toFloat() }
+                              val tops = FloatArray(currentList.size)
+                              var acc = 0f
+                              for (i in currentList.indices) {
+                                tops[i] = acc
+                                acc += heights[i] + spacingPx
+                              }
+                              val totalBottom = (acc - spacingPx).coerceAtLeast(0f)
+                              val minOffset = -tops[fromIdx]
+                              val maxOffset = totalBottom - (tops[fromIdx] + heights[fromIdx])
+                              dragOffsetY = (dragOffsetY + dragAmount.y).coerceIn(minOffset, maxOffset)
+
+                              val draggedCenter = tops[fromIdx] + heights[fromIdx] / 2f + dragOffsetY
+                              when {
+                                fromIdx > 0 && draggedCenter < tops[fromIdx - 1] + heights[fromIdx - 1] * 0.55f -> {
+                                  val prevHeight = heights[fromIdx - 1]
+                                  val mutable = currentList.toMutableList()
+                                  val moved = mutable.removeAt(fromIdx)
+                                  mutable.add(fromIdx - 1, moved)
+                                  draftExercises = mutable
+                                  dragOffsetY = (dragOffsetY + prevHeight + spacingPx).coerceIn(-tops[fromIdx - 1], maxOffset)
+                                  haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                fromIdx < currentList.lastIndex && draggedCenter > tops[fromIdx + 1] + heights[fromIdx + 1] * 0.45f -> {
+                                  val nextHeight = heights[fromIdx + 1]
+                                  val mutable = currentList.toMutableList()
+                                  val moved = mutable.removeAt(fromIdx)
+                                  mutable.add(fromIdx + 1, moved)
+                                  draftExercises = mutable
+                                  dragOffsetY = (dragOffsetY - nextHeight - spacingPx).coerceIn(minOffset, maxOffset)
+                                  haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                              }
+                            },
+                            onDragEnd = {
+                              draggingExerciseId = null
+                              dragOffsetY = 0f
+                            },
+                            onDragCancel = {
+                              draggingExerciseId = null
+                              dragOffsetY = 0f
+                            },
+                          )
+                        }
+
+                    DraftExerciseCard(
+                      item = item,
+                      strings = strings,
+                      isDragging = isDragging,
+                      modifier = itemModifier,
+                      onUpdate = { updated ->
+                        draftExercises = draftExercises.map { if (it.exerciseId == item.exerciseId) updated else it }
                       },
-                      onDragEnd = {
-                        draggingExerciseId = null
-                        dragOffsetY = 0f
-                      },
-                      onDragCancel = {
-                        draggingExerciseId = null
-                        dragOffsetY = 0f
+                      onRemove = {
+                        draftExercises = draftExercises.filterNot { it.exerciseId == item.exerciseId }
                       },
                     )
                   }
-
-              DraftExerciseCard(
-                item = item,
-                strings = strings,
-                isDragging = isDragging,
-                modifier = itemModifier,
-                onUpdate = { updated ->
-                  draftExercises = draftExercises.map { if (it.exerciseId == item.exerciseId) updated else it }
-                },
-                onRemove = {
-                  draftExercises = draftExercises.filterNot { it.exerciseId == item.exerciseId }
-                },
-              )
+                }
+              }
             }
           }
 

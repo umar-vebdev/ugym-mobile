@@ -24,7 +24,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -357,6 +359,63 @@ fun ProfileScreen(
               LanguageTogglePill(
                 currentCode = "RU / TJ",
                 onClick = onToggleLanguage,
+              )
+            }
+
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            Row(
+              modifier = Modifier.fillMaxWidth().padding(16.dp),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Row(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+              ) {
+                Box(
+                  modifier =
+                    Modifier
+                      .size(38.dp)
+                      .clip(RoundedCornerShape(10.dp))
+                      .background(ext.accentIconBg),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Icon(
+                    imageVector =
+                      if (state.isDarkTheme) Icons.Outlined.DarkMode
+                      else Icons.Outlined.LightMode,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(19.dp),
+                  )
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  Text(
+                    text = strings.prefTheme,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                  )
+                  Text(
+                    text = if (state.isDarkTheme) strings.prefThemeDark else strings.prefThemeLight,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+              }
+              Switch(
+                checked = state.isDarkTheme,
+                onCheckedChange = { onToggleDarkTheme() },
+                colors =
+                  SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                  ),
+                modifier = Modifier.testTag("theme_toggle_switch"),
               )
             }
 

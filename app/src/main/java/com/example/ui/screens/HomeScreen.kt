@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,6 +59,7 @@ import com.example.domain.model.MembershipPass
 import com.example.domain.model.PassLimitType
 import com.example.ui.components.AsyncOrLocalImage
 import com.example.ui.components.PhotoOverlayPill
+import com.example.ui.components.SlidingPillSwitcher
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
 import com.example.ui.components.WarningBadge
@@ -186,47 +189,27 @@ fun HomeScreen(
               color = MaterialTheme.colorScheme.onSurface,
             )
             if (passes.size > 1) {
-              Row(
-                modifier =
-                  Modifier
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                    .padding(3.dp)
-                    .testTag("switch_pass_button"),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                passes.forEachIndexed { idx, pass ->
-                  val selected = idx == activeIndex
-                  Box(
-                    modifier =
-                      Modifier
-                        .clip(CircleShape)
-                        .background(
-                          if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                        )
-                        .clickable {
-                          onSelectPass(idx)
-                          coroutineScope.launch { pagerState.animateScrollToPage(idx) }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.Center,
-                  ) {
-                    Text(
-                      text = pass.shortLabel,
-                      style = MaterialTheme.typography.labelSmall,
-                      color =
-                        if (selected) {
-                          MaterialTheme.colorScheme.onPrimary
-                        } else {
-                          MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                      maxLines = 1,
+              val livePagerPosition = pagerState.currentPage + pagerState.currentPageOffsetFraction
+              SlidingPillSwitcher(
+                items = passes.map { it.shortLabel },
+                selectedIndex = activeIndex,
+                pagerPosition = livePagerPosition,
+                compact = true,
+                modifier = Modifier.testTag("switch_pass_button"),
+                onSelect = { idx ->
+                  onSelectPass(idx)
+                  coroutineScope.launch {
+                    pagerState.animateScrollToPage(
+                      page = idx,
+                      animationSpec =
+                        spring(
+                          dampingRatio = Spring.DampingRatioNoBouncy,
+                          stiffness = Spring.StiffnessMediumLow,
+                        ),
                     )
                   }
-                }
-              }
+                },
+              )
             }
           }
 

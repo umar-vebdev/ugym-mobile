@@ -8,6 +8,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -21,6 +22,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -64,24 +66,39 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 import coil.compose.AsyncImage
 import com.example.domain.model.AppNotification
 import com.example.ui.i18n.UGymStrings
@@ -99,72 +116,75 @@ fun UGymTopBar(
   leading: (@Composable () -> Unit)? = null,
   actions: @Composable RowScope.() -> Unit = {},
 ) {
-  Surface(
-    modifier = modifier.fillMaxWidth(),
-    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+  val ext = UGymThemeDefaults.extendedColors
+  val bottomEdgeColor = if (ext.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
+
+  Column(
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .background(MaterialTheme.colorScheme.surface),
   ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-      Box(
+    Box(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .windowInsetsPadding(WindowInsets.statusBars),
+      contentAlignment = Alignment.Center,
+    ) {
+      Row(
         modifier =
           Modifier
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.statusBars),
-        contentAlignment = Alignment.Center,
+            .widthIn(max = 600.dp)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
       ) {
         Row(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .widthIn(max = 600.dp)
-              .padding(horizontal = 16.dp, vertical = 10.dp),
-          horizontalArrangement = Arrangement.SpaceBetween,
+          modifier = Modifier.weight(1f).padding(end = 8.dp),
           verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-          Row(
-            modifier = Modifier.weight(1f).padding(end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-          ) {
-            if (leading != null) {
-              leading()
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-              if (!subtitle.isNullOrBlank() && subtitleAbove) {
-                Text(
-                  text = subtitle,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
+          if (leading != null) {
+            leading()
+          }
+          Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            if (!subtitle.isNullOrBlank() && subtitleAbove) {
               Text(
-                text = title,
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
               )
-              if (!subtitle.isNullOrBlank() && !subtitleAbove) {
-                Text(
-                  text = subtitle,
-                  style = MaterialTheme.typography.bodySmall,
-                  color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
-                  maxLines = 1,
-                  overflow = TextOverflow.Ellipsis,
-                )
-              }
+            }
+            Text(
+              text = title,
+              style = MaterialTheme.typography.headlineMedium,
+              color = MaterialTheme.colorScheme.onSurface,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+            if (!subtitle.isNullOrBlank() && !subtitleAbove) {
+              Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = subtitleColor ?: MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
           }
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            content = actions,
-          )
         }
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          content = actions,
+        )
       }
-      HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
     }
+    HorizontalDivider(thickness = 0.5.dp, color = bottomEdgeColor)
   }
 }
 
@@ -237,23 +257,32 @@ fun UGymNotificationsSheet(
 @Composable
 fun UGymCard(
   modifier: Modifier = Modifier,
-  borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
+  borderColor: Color? = null,
   containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
   onClick: (() -> Unit)? = null,
   content: @Composable () -> Unit,
 ) {
-  val shape = RoundedCornerShape(16.dp)
+  val ext = UGymThemeDefaults.extendedColors
+  val shape = RoundedCornerShape(20.dp)
   val clickModifier =
     if (onClick != null) {
       Modifier.clickable(role = Role.Button, onClick = onClick)
     } else {
       Modifier
     }
+  val resolvedBorder =
+    when {
+      borderColor != null && borderColor != MaterialTheme.colorScheme.outlineVariant ->
+        BorderStroke(1.dp, borderColor)
+      !ext.isDark -> BorderStroke(0.5.dp, Color(0x0F000000))
+      else -> null
+    }
   Surface(
     modifier = modifier.clip(shape).then(clickModifier),
     shape = shape,
     color = containerColor,
-    border = BorderStroke(1.dp, borderColor),
+    shadowElevation = if (ext.isDark) 0.dp else 1.dp,
+    border = resolvedBorder,
     content = content,
   )
 }
@@ -368,16 +397,16 @@ fun PhotoOverlayPill(
   modifier: Modifier = Modifier,
   leadingIcon: ImageVector? = null,
   iconTint: Color = MaterialTheme.colorScheme.primary,
-  textColor: Color = Color(0xFFE4E6EB),
-  borderColor: Color = Color(0x26FFFFFF),
+  textColor: Color = Color(0xFFF3F2EF),
+  borderColor: Color = Color(0x2EFFFFFF),
   mono: Boolean = true,
 ) {
   Row(
     modifier =
       modifier
         .clip(CircleShape)
-        .background(Color(0xBF000000))
-        .border(1.dp, borderColor, CircleShape)
+        .background(Color(0xC2121315))
+        .border(0.75.dp, borderColor, CircleShape)
         .padding(horizontal = 10.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -419,8 +448,7 @@ fun UGymCircleIconButton(
           Modifier
             .size(36.dp)
             .clip(CircleShape)
-            .background(containerColor)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+            .background(containerColor),
         contentAlignment = Alignment.Center,
       ) {
         Icon(
@@ -459,30 +487,24 @@ fun LanguageTogglePill(
   modifier: Modifier = Modifier,
   compact: Boolean = false,
 ) {
-  Surface(
+  Box(
     modifier =
       modifier
         .testTag("language_toggle_button")
         .clip(CircleShape)
-        .clickable(role = Role.Button, onClick = onClick),
-    shape = CircleShape,
-    color = MaterialTheme.colorScheme.surfaceContainerLow,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-  ) {
-    Box(
-      modifier =
-        Modifier.padding(
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .clickable(role = Role.Button, onClick = onClick)
+        .padding(
           horizontal = if (compact) 11.dp else 13.dp,
-          vertical = if (compact) 8.dp else 8.dp,
+          vertical = 8.dp,
         ),
-      contentAlignment = Alignment.Center,
-    ) {
-      Text(
-        text = currentCode,
-        style = if (compact) MonoTextStyles.small else MaterialTheme.typography.labelSmall,
-        color = MaterialTheme.colorScheme.onSurface,
-      )
-    }
+    contentAlignment = Alignment.Center,
+  ) {
+    Text(
+      text = currentCode,
+      style = if (compact) MonoTextStyles.small else MaterialTheme.typography.labelSmall,
+      color = MaterialTheme.colorScheme.onSurface,
+    )
   }
 }
 
@@ -531,6 +553,140 @@ fun HeaderActionPill(
 }
 
 @Composable
+fun SlidingPillSwitcher(
+  items: List<String>,
+  selectedIndex: Int,
+  onSelect: (Int) -> Unit,
+  modifier: Modifier = Modifier,
+  pagerPosition: Float? = null,
+  compact: Boolean = true,
+) {
+  if (items.isEmpty()) return
+  val safeIndex = selectedIndex.coerceIn(0, items.lastIndex)
+  val density = LocalDensity.current
+  val tabBounds = remember(items.size) { Array(items.size) { 0f to 0f } }
+  var measuredVersion by remember(items.size) { mutableIntStateOf(0) }
+
+  // Target pill left & width either from live pager position or selectedIndex
+  val (targetX, targetW) =
+    remember(safeIndex, pagerPosition, measuredVersion) {
+      if (pagerPosition != null && items.size > 1) {
+        val clamped = pagerPosition.coerceIn(0f, (items.size - 1).toFloat())
+        val lo = clamped.toInt().coerceIn(0, items.lastIndex)
+        val hi = (lo + 1).coerceIn(0, items.lastIndex)
+        val frac = clamped - lo
+        val (x1, w1) = tabBounds[lo]
+        val (x2, w2) = tabBounds[hi]
+        (x1 + (x2 - x1) * frac) to (w1 + (w2 - w1) * frac)
+      } else {
+        tabBounds[safeIndex]
+      }
+    }
+
+  val animatedX by
+    animateFloatAsState(
+      targetValue = targetX,
+      animationSpec =
+        if (pagerPosition != null) {
+          snap()
+        } else {
+          spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+        },
+      label = "sliding_pill_x",
+    )
+  val animatedW by
+    animateFloatAsState(
+      targetValue = targetW,
+      animationSpec =
+        if (pagerPosition != null) {
+          snap()
+        } else {
+          spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow)
+        },
+      label = "sliding_pill_w",
+    )
+
+  val pillHeight = if (compact) 28.dp else 36.dp
+  val horizontalPad = if (compact) 12.dp else 16.dp
+
+  Box(
+    modifier =
+      modifier
+        .clip(CircleShape)
+        .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+        .padding(3.dp),
+  ) {
+    if (animatedW > 1f) {
+      Box(
+        modifier =
+          Modifier
+            .offset { IntOffset(animatedX.roundToInt(), 0) }
+            .width(with(density) { animatedW.toDp() })
+            .height(pillHeight)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.primary),
+      )
+    }
+
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(2.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      items.forEachIndexed { idx, label ->
+        val active =
+          if (pagerPosition != null) {
+            pagerPosition.roundToInt().coerceIn(0, items.lastIndex) == idx
+          } else {
+            idx == safeIndex
+          }
+        val textColor by
+          animateColorAsState(
+            targetValue =
+              if (active) {
+                MaterialTheme.colorScheme.onPrimary
+              } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+              },
+            animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+            label = "sliding_pill_text_$idx",
+          )
+
+        Box(
+          modifier =
+            Modifier
+              .height(pillHeight)
+              .onGloballyPositioned { coords ->
+                val x = coords.positionInParent().x
+                val w = coords.size.width.toFloat()
+                if (tabBounds[idx].first != x || tabBounds[idx].second != w) {
+                  tabBounds[idx] = x to w
+                  measuredVersion++
+                }
+              }
+              .clip(CircleShape)
+              .semantics { selected = active }
+              .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+              ) { onSelect(idx) }
+              .padding(horizontal = horizontalPad),
+          contentAlignment = Alignment.Center,
+        ) {
+          Text(
+            text = label,
+            style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+            color = textColor,
+            maxLines = 1,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
 fun SegmentedTabBar(
   tabs: List<String>,
   selectedIndex: Int,
@@ -570,7 +726,10 @@ fun SegmentedTabBar(
         label = "segmented_tab_indicator_offset",
       )
 
-    // Smooth sliding active pill indicator
+    // Smooth sliding Tactile Matte Pill indicator
+    val ext = UGymThemeDefaults.extendedColors
+    val pillBg = if (ext.isDark) Color(0xFF2A2D35) else Color(0xFFEFECE6)
+    val pillBorder = if (ext.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
     Box(
       modifier =
         Modifier
@@ -578,8 +737,8 @@ fun SegmentedTabBar(
           .width(slotWidth)
           .height(tabHeight)
           .clip(RoundedCornerShape(10.dp))
-          .background(MaterialTheme.colorScheme.surfaceContainerLow)
-          .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)),
+          .background(pillBg)
+          .border(1.dp, pillBorder, RoundedCornerShape(10.dp)),
     )
 
     Row(
@@ -641,14 +800,14 @@ fun DirectionalTabContent(
       val forward = targetState > initialState
       val enter =
         slideInHorizontally(
-          animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-          initialOffsetX = { fullWidth -> if (forward) fullWidth / 3 else -fullWidth / 3 },
-        ) + fadeIn(animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing))
+          animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+          initialOffsetX = { fullWidth -> if (forward) fullWidth else -fullWidth },
+        )
       val exit =
         slideOutHorizontally(
-          animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-          targetOffsetX = { fullWidth -> if (forward) -fullWidth / 3 else fullWidth / 3 },
-        ) + fadeOut(animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing))
+          animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+          targetOffsetX = { fullWidth -> if (forward) -fullWidth else fullWidth },
+        )
       (enter togetherWith exit).using(SizeTransform(clip = false))
     },
     label = label,
@@ -716,125 +875,187 @@ fun UGymBottomBar(
   onSelectTab: (BottomNavTab) -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val overhang = 18.dp
+  val ext = UGymThemeDefaults.extendedColors
+  val haptic = LocalHapticFeedback.current
+  val density = LocalDensity.current
+  val tabs = BottomNavTab.entries
+  val selectedIndex = tabs.indexOf(selectedTab).coerceAtLeast(0)
+  val latestOnSelectTab by rememberUpdatedState(onSelectTab)
+
+  val dockShape = RoundedCornerShape(28.dp)
+  val dockBg = if (ext.isDark) Color(0xFF1B1D22) else Color.White
+  val dockBorder =
+    if (ext.isDark) {
+      BorderStroke(1.dp, Color.White.copy(alpha = 0.07f))
+    } else {
+      BorderStroke(1.dp, Color.Black.copy(alpha = 0.07f))
+    }
+  val mattePillBg = if (ext.isDark) Color(0xFF2A2D35) else Color(0xFFEFECE6)
+  val mattePillBorder = if (ext.isDark) Color.White.copy(alpha = 0.08f) else Color.Black.copy(alpha = 0.06f)
+
+  var isDragging by remember { mutableStateOf(false) }
+  var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+  var hoveredIndex by remember(selectedIndex) { mutableIntStateOf(selectedIndex) }
+  val activeVisualIndex = if (isDragging) hoveredIndex else selectedIndex
+
   Box(
-    modifier = modifier.fillMaxWidth(),
-    contentAlignment = Alignment.BottomCenter,
+    modifier =
+      modifier
+        .fillMaxWidth()
+        .windowInsetsPadding(WindowInsets.navigationBars)
+        .padding(horizontal = 14.dp, vertical = 10.dp),
+    contentAlignment = Alignment.Center,
   ) {
     Surface(
-      modifier = Modifier.fillMaxWidth().padding(top = overhang),
-      color = MaterialTheme.colorScheme.surfaceContainerLowest,
+      modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
+      shape = dockShape,
+      color = dockBg,
+      shadowElevation = if (ext.isDark) 12.dp else 8.dp,
+      border = dockBorder,
     ) {
-      Column {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
-        Row(
+      BoxWithConstraints(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 5.dp, vertical = 5.dp),
+      ) {
+        val count = tabs.size
+        val slotWidthDp = maxWidth / count
+        val slotWidthPx = with(density) { slotWidthDp.toPx() }
+        val maxOffsetPx = (slotWidthPx * (count - 1)).coerceAtLeast(0f)
+        val targetOffsetPx = if (isDragging) dragOffsetPx else selectedIndex * slotWidthPx
+
+        val animatedOffsetPx by
+          animateFloatAsState(
+            targetValue = targetOffsetPx,
+            animationSpec =
+              if (isDragging) {
+                snap()
+              } else {
+                spring(
+                  dampingRatio = Spring.DampingRatioLowBouncy,
+                  stiffness = Spring.StiffnessMedium,
+                )
+              },
+            label = "bottom_bar_pill_offset",
+          )
+        val pillScaleX by
+          animateFloatAsState(
+            targetValue = if (isDragging) 1.06f else 1f,
+            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+            label = "bottom_bar_pill_scale_x",
+          )
+        val pillScaleY by
+          animateFloatAsState(
+            targetValue = if (isDragging) 1.03f else 1f,
+            animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+            label = "bottom_bar_pill_scale_y",
+          )
+
+        Box(
           modifier =
             Modifier
               .fillMaxWidth()
-              .windowInsetsPadding(WindowInsets.navigationBars)
-              .padding(horizontal = 4.dp, vertical = 6.dp),
-          horizontalArrangement = Arrangement.SpaceEvenly,
-          verticalAlignment = Alignment.CenterVertically,
+              .height(52.dp)
+              .pointerInput(count, slotWidthPx) {
+                detectHorizontalDragGestures(
+                  onDragStart = { startOffset ->
+                    isDragging = true
+                    val clamped = (startOffset.x - slotWidthPx / 2f).coerceIn(0f, maxOffsetPx)
+                    dragOffsetPx = clamped
+                    val idx = ((clamped + slotWidthPx / 2f) / slotWidthPx).toInt().coerceIn(0, count - 1)
+                    hoveredIndex = idx
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                  },
+                  onHorizontalDrag = { change, dragAmount ->
+                    change.consume()
+                    dragOffsetPx = (dragOffsetPx + dragAmount).coerceIn(0f, maxOffsetPx)
+                    val idx = ((dragOffsetPx + slotWidthPx / 2f) / slotWidthPx).toInt().coerceIn(0, count - 1)
+                    if (idx != hoveredIndex) {
+                      hoveredIndex = idx
+                      haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
+                  },
+                  onDragEnd = {
+                    val targetTab = tabs[hoveredIndex.coerceIn(0, count - 1)]
+                    isDragging = false
+                    latestOnSelectTab(targetTab)
+                  },
+                  onDragCancel = {
+                    isDragging = false
+                  },
+                )
+              },
         ) {
-          BottomNavItem(
-            label = strings.navHome,
-            icon = if (selectedTab == BottomNavTab.HOME) Icons.Filled.Home else Icons.Outlined.Home,
-            selected = selectedTab == BottomNavTab.HOME,
-            onClick = { onSelectTab(BottomNavTab.HOME) },
-            testTag = "nav_home",
+          // Draggable Tactile Matte Pill (Option 1: Revolut / Linear / Oura style)
+          Box(
+            modifier =
+              Modifier
+                .offset { IntOffset(animatedOffsetPx.roundToInt(), 0) }
+                .width(slotWidthDp)
+                .height(52.dp)
+                .graphicsLayer {
+                  scaleX = pillScaleX
+                  scaleY = pillScaleY
+                }
+                .clip(RoundedCornerShape(22.dp))
+                .background(mattePillBg)
+                .border(1.dp, mattePillBorder, RoundedCornerShape(22.dp)),
           )
-          BottomNavItem(
-            label = strings.navGyms,
-            icon = if (selectedTab == BottomNavTab.GYMS) Icons.Filled.Explore else Icons.Outlined.Explore,
-            selected = selectedTab == BottomNavTab.GYMS,
-            onClick = { onSelectTab(BottomNavTab.GYMS) },
-            testTag = "nav_gyms",
-          )
-          Box(modifier = Modifier.weight(1f).height(48.dp))
-          BottomNavItem(
-            label = strings.navDiary,
-            icon =
-              if (selectedTab == BottomNavTab.DIARY) {
-                Icons.Filled.FitnessCenter
-              } else {
-                Icons.Outlined.FitnessCenter
-              },
-            selected = selectedTab == BottomNavTab.DIARY,
-            onClick = { onSelectTab(BottomNavTab.DIARY) },
-            testTag = "nav_diary",
-          )
-          BottomNavItem(
-            label = strings.navProfile,
-            icon =
-              if (selectedTab == BottomNavTab.PROFILE) {
-                Icons.Filled.Person
-              } else {
-                Icons.Outlined.Person
-              },
-            selected = selectedTab == BottomNavTab.PROFILE,
-            onClick = { onSelectTab(BottomNavTab.PROFILE) },
-            testTag = "nav_profile",
-          )
+
+          // 5 Tab Items cleanly laid out without extra per-button rings
+          Row(
+            modifier = Modifier.fillMaxWidth().height(54.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            tabs.forEachIndexed { idx, tab ->
+              val isActive = idx == activeVisualIndex
+              val (label, icon, tag) =
+                when (tab) {
+                  BottomNavTab.HOME ->
+                    Triple(
+                      strings.navHome,
+                      if (isActive) Icons.Filled.Home else Icons.Outlined.Home,
+                      "nav_home",
+                    )
+                  BottomNavTab.GYMS ->
+                    Triple(
+                      strings.navGyms,
+                      if (isActive) Icons.Filled.Explore else Icons.Outlined.Explore,
+                      "nav_gyms",
+                    )
+                  BottomNavTab.CHECK_IN ->
+                    Triple(
+                      strings.navCheckIn,
+                      if (isActive) Icons.Filled.QrCodeScanner else Icons.Outlined.QrCodeScanner,
+                      "nav_check_in",
+                    )
+                  BottomNavTab.DIARY ->
+                    Triple(
+                      strings.navDiary,
+                      if (isActive) Icons.Filled.FitnessCenter else Icons.Outlined.FitnessCenter,
+                      "nav_diary",
+                    )
+                  BottomNavTab.PROFILE ->
+                    Triple(
+                      strings.navProfile,
+                      if (isActive) Icons.Filled.Person else Icons.Outlined.Person,
+                      "nav_profile",
+                    )
+                }
+
+              BottomNavItem(
+                label = label,
+                icon = icon,
+                selected = isActive,
+                onClick = { onSelectTab(tab) },
+                testTag = tag,
+              )
+            }
+          }
         }
       }
-    }
-
-    // Raised Center Coral QR Action matching Figma
-    val centerInteraction = remember { MutableInteractionSource() }
-    val centerPressed by centerInteraction.collectIsPressedAsState()
-    val centerScale by animateFloatAsState(if (centerPressed) 0.92f else 1f, label = "center_qr_scale")
-    Column(
-      modifier =
-        Modifier
-          .align(Alignment.BottomCenter)
-          .windowInsetsPadding(WindowInsets.navigationBars)
-          .padding(bottom = 8.dp)
-          .graphicsLayer {
-            scaleX = centerScale
-            scaleY = centerScale
-          }
-          .testTag("nav_check_in")
-          .semantics { selected = selectedTab == BottomNavTab.CHECK_IN }
-          .clickable(
-            interactionSource = centerInteraction,
-            indication = null,
-            role = Role.Tab,
-          ) { onSelectTab(BottomNavTab.CHECK_IN) },
-      horizontalAlignment = Alignment.CenterHorizontally,
-      verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-      Box(
-        modifier =
-          Modifier
-            .size(52.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary)
-            .border(3.dp, MaterialTheme.colorScheme.surface, CircleShape),
-        contentAlignment = Alignment.Center,
-      ) {
-        Icon(
-          imageVector =
-            if (selectedTab == BottomNavTab.CHECK_IN) {
-              Icons.Filled.QrCodeScanner
-            } else {
-              Icons.Outlined.QrCodeScanner
-            },
-          contentDescription = strings.navCheckIn,
-          tint = MaterialTheme.colorScheme.onPrimary,
-          modifier = Modifier.size(24.dp),
-        )
-      }
-      Text(
-        text = strings.navCheckIn,
-        style = MaterialTheme.typography.labelSmall,
-        color =
-          if (selectedTab == BottomNavTab.CHECK_IN) {
-            MaterialTheme.colorScheme.primary
-          } else {
-            MaterialTheme.colorScheme.onSurface
-          },
-        maxLines = 1,
-      )
     }
   }
 }
@@ -847,12 +1068,17 @@ private fun RowScope.BottomNavItem(
   onClick: () -> Unit,
   testTag: String,
 ) {
-  val color =
-    if (selected) {
-      MaterialTheme.colorScheme.primary
-    } else {
-      MaterialTheme.colorScheme.onSurfaceVariant
-    }
+  val color by
+    animateColorAsState(
+      targetValue =
+        if (selected) {
+          MaterialTheme.colorScheme.primary
+        } else {
+          MaterialTheme.colorScheme.onSurfaceVariant
+        },
+      animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
+      label = "nav_item_color_$testTag",
+    )
   val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
   val pressScale by animateFloatAsState(if (pressed) 0.92f else 1f, label = "nav_item_scale")
@@ -861,24 +1087,24 @@ private fun RowScope.BottomNavItem(
     modifier =
       Modifier
         .weight(1f)
-        .height(48.dp)
+        .height(54.dp)
         .padding(horizontal = 2.dp)
         .graphicsLayer {
           scaleX = pressScale
           scaleY = pressScale
         }
-        .clip(RoundedCornerShape(14.dp))
+        .clip(RoundedCornerShape(24.dp))
         .testTag(testTag)
         .semantics { this.selected = selected }
         .clickable(
           interactionSource = interactionSource,
-          indication = ripple(bounded = true, color = MaterialTheme.colorScheme.primary),
+          indication = null,
           role = Role.Tab,
           onClick = onClick,
         )
         .padding(vertical = 4.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Bottom),
+    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
   ) {
     Icon(
       imageVector = icon,

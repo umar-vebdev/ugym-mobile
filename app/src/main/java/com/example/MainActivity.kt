@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -155,38 +157,44 @@ private fun UGymAppContent(
   }
 
   @Composable
-  fun PrimaryTabTopBar(title: String) {
+  fun PrimaryTabTopBar(
+    title: String,
+    showAvatar: Boolean = true,
+    showHistoryAction: Boolean = false,
+  ) {
     UGymTopBar(
       title = title,
-      leading = {
-        AsyncOrLocalImage(
-          localRes = state.user.avatarRes,
-          remoteUrl = state.user.avatarUrl,
-          contentDescription = state.user.fullName,
-          fallbackInitials = initialsFor(state.user.fullName),
-          modifier =
-            Modifier
-              .size(36.dp)
-              .clip(CircleShape)
-              .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-              .clickable {
-                navController.navigate(UGymRoutes.PROFILE) { launchSingleTop = true }
-              }
-              .testTag("home_avatar_button"),
-        )
-      },
+      leading =
+        if (showAvatar) {
+          {
+            AsyncOrLocalImage(
+              localRes = state.user.avatarRes,
+              remoteUrl = state.user.avatarUrl,
+              contentDescription = state.user.fullName,
+              fallbackInitials = initialsFor(state.user.fullName),
+              modifier =
+                Modifier
+                  .size(36.dp)
+                  .clip(CircleShape)
+                  .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                  .clickable {
+                    navController.navigate(UGymRoutes.PROFILE) { launchSingleTop = true }
+                  }
+                  .testTag("home_avatar_button"),
+            )
+          }
+        } else {
+          null
+        },
       actions = {
-        UGymCircleIconButton(
-          icon = Icons.Outlined.History,
-          contentDescription = strings.historyButton,
-          onClick = openVisitsHistory,
-          modifier = Modifier.testTag("topbar_history_button"),
-        )
-        LanguageTogglePill(
-          currentCode = state.language.code,
-          onClick = viewModel::toggleLanguage,
-          compact = true,
-        )
+        if (showHistoryAction) {
+          UGymCircleIconButton(
+            icon = Icons.Outlined.History,
+            contentDescription = strings.historyButton,
+            onClick = openVisitsHistory,
+            modifier = Modifier.testTag("topbar_history_button"),
+          )
+        }
         UGymCircleIconButton(
           icon = Icons.Outlined.Notifications,
           contentDescription = strings.notificationsTitle,
@@ -210,9 +218,9 @@ private fun UGymAppContent(
           when {
             currentRoute == UGymRoutes.HOME -> PrimaryTabTopBar(title = strings.navHome)
             currentRoute == UGymRoutes.GYMS -> PrimaryTabTopBar(title = strings.gymsCatalogTitle)
-            currentRoute == UGymRoutes.CHECK_IN -> PrimaryTabTopBar(title = strings.checkInTitle)
+            currentRoute == UGymRoutes.CHECK_IN -> PrimaryTabTopBar(title = strings.checkInTitle, showHistoryAction = true)
             currentRoute == UGymRoutes.DIARY -> PrimaryTabTopBar(title = strings.diaryTitle)
-            currentRoute == UGymRoutes.PROFILE -> PrimaryTabTopBar(title = strings.profileTitle)
+            currentRoute == UGymRoutes.PROFILE -> PrimaryTabTopBar(title = strings.profileTitle, showAvatar = false)
             currentRoute.startsWith("gym_detail") -> {
               val gymId = backStackEntry?.arguments?.getString("gymId") ?: "gym_titan"
               val gym = viewModel.getGymById(gymId) ?: state.gyms.firstOrNull()
@@ -326,14 +334,26 @@ private fun UGymAppContent(
               fromRoute = initialState.destination.route,
               toRoute = targetState.destination.route,
             )
-          val enterFromLeft = direction == TabSlideDirection.FROM_LEFT
-          slideOutHorizontally(
-            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-            targetOffsetX = { fullWidth -> if (enterFromLeft) fullWidth / 6 else -fullWidth / 6 },
-          ) + fadeOut(
-            animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-            targetAlpha = 0.85f,
-          )
+          when (direction) {
+            TabSlideDirection.FROM_LEFT ->
+              slideOutHorizontally(
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                targetOffsetX = { fullWidth -> fullWidth },
+              )
+            TabSlideDirection.FROM_RIGHT ->
+              slideOutHorizontally(
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                targetOffsetX = { fullWidth -> -fullWidth },
+              )
+            null ->
+              slideOutHorizontally(
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                targetOffsetX = { fullWidth -> -fullWidth / 6 },
+              ) + fadeOut(
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                targetAlpha = 0.85f,
+              )
+          }
         },
         popEnterTransition = {
           when (

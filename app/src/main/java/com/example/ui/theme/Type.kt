@@ -130,7 +130,7 @@ val UGymTypography =
 object MonoTextStyles {
   val medium =
     TextStyle(
-      fontFamily = SourceCodePro,
+      fontFamily = Manrope,
       fontWeight = FontWeight.SemiBold,
       fontSize = 14.sp,
       lineHeight = 20.sp,
@@ -140,11 +140,11 @@ object MonoTextStyles {
 
   val small =
     TextStyle(
-      fontFamily = SourceCodePro,
-      fontWeight = FontWeight.Medium,
+      fontFamily = Manrope,
+      fontWeight = FontWeight.SemiBold,
       fontSize = 12.sp,
       lineHeight = 16.sp,
-      letterSpacing = 0.sp,
+      letterSpacing = 0.1.sp,
       fontFeatureSettings = "tnum",
     )
 }

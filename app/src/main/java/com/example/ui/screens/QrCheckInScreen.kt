@@ -53,6 +53,7 @@ import com.example.ui.components.DynamicQrMatrixCanvas
 import com.example.ui.components.FeedbackCategory
 import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.SegmentedTabBar
+import com.example.ui.components.SlidingPillSwitcher
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymFeedbackBanner
@@ -112,47 +113,14 @@ fun QrCheckInScreen(
               verticalArrangement = Arrangement.spacedBy(16.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-              // Gym Pass Selector Pills (Figma 21:454: Titan Fitness | Олимп Парк)
+              // Gym Pass Selector Pills (smooth sliding pill)
               if (state.passes.size > 1) {
-                Row(
-                  horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                  verticalAlignment = Alignment.CenterVertically,
-                ) {
-                  state.passes.forEachIndexed { idx, pass ->
-                    val selected = idx == state.selectedPassIndex
-                    Surface(
-                      modifier =
-                        Modifier
-                          .clip(CircleShape)
-                          .clickable(role = Role.Tab) { onSelectPass(idx) },
-                      shape = CircleShape,
-                      color =
-                        if (selected) {
-                          MaterialTheme.colorScheme.primary
-                        } else {
-                          MaterialTheme.colorScheme.surfaceContainerLowest
-                        },
-                      border =
-                        if (selected) {
-                          null
-                        } else {
-                          BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-                        },
-                    ) {
-                      Text(
-                        text = pass.gymName,
-                        style = MaterialTheme.typography.labelMedium,
-                        color =
-                          if (selected) {
-                            MaterialTheme.colorScheme.onPrimary
-                          } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                          },
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                      )
-                    }
-                  }
-                }
+                SlidingPillSwitcher(
+                  items = state.passes.map { it.gymName },
+                  selectedIndex = state.selectedPassIndex,
+                  compact = false,
+                  onSelect = onSelectPass,
+                )
               }
 
               UGymCard(modifier = Modifier.fillMaxWidth()) {
