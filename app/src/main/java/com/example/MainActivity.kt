@@ -67,7 +67,9 @@ import com.example.ui.components.UGymTopBar
 import com.example.ui.components.initialsFor
 import com.example.ui.i18n.stringsFor
 import com.example.ui.navigation.BottomNavTab
+import com.example.ui.navigation.TabSlideDirection
 import com.example.ui.navigation.UGymRoutes
+import com.example.ui.navigation.tabSlideDirectionForTransition
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DiaryScreen
 import com.example.ui.screens.ExerciseCatalogScreen
@@ -139,16 +141,7 @@ private fun UGymAppContent(
     )
   }
 
-  val selectedTab =
-    when {
-      currentRoute.startsWith(UGymRoutes.GYMS) ||
-        currentRoute.startsWith("gym_detail") -> BottomNavTab.GYMS
-      currentRoute.startsWith(UGymRoutes.CHECK_IN) -> BottomNavTab.CHECK_IN
-      currentRoute.startsWith(UGymRoutes.DIARY) -> BottomNavTab.DIARY
-      currentRoute.startsWith(UGymRoutes.PROFILE) ||
-        currentRoute.startsWith(UGymRoutes.VISITS) -> BottomNavTab.PROFILE
-      else -> BottomNavTab.HOME
-    }
+  val selectedTab = BottomNavTab.fromRoute(currentRoute) ?: BottomNavTab.HOME
 
   val visitFilterOptions =
     remember(state.gyms) {
@@ -316,35 +309,84 @@ private fun UGymAppContent(
         navController = navController,
         startDestination = UGymRoutes.HOME,
         enterTransition = {
+          val direction =
+            tabSlideDirectionForTransition(
+              fromRoute = initialState.destination.route,
+              toRoute = targetState.destination.route,
+            )
+          val enterFromLeft = direction == TabSlideDirection.FROM_LEFT
           slideInHorizontally(
             animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-            initialOffsetX = { fullWidth -> fullWidth },
+            initialOffsetX = { fullWidth -> if (enterFromLeft) -fullWidth else fullWidth },
           )
         },
         exitTransition = {
-          val goingHome = targetState.destination.route == UGymRoutes.HOME
+          val direction =
+            tabSlideDirectionForTransition(
+              fromRoute = initialState.destination.route,
+              toRoute = targetState.destination.route,
+            )
+          val enterFromLeft = direction == TabSlideDirection.FROM_LEFT
           slideOutHorizontally(
             animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-            targetOffsetX = { fullWidth -> if (goingHome) fullWidth / 6 else -fullWidth / 6 },
+            targetOffsetX = { fullWidth -> if (enterFromLeft) fullWidth / 6 else -fullWidth / 6 },
           ) + fadeOut(
             animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
             targetAlpha = 0.85f,
           )
         },
         popEnterTransition = {
-          slideInHorizontally(
-            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-            initialOffsetX = { fullWidth -> -fullWidth / 6 },
-          ) + fadeIn(
-            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-            initialAlpha = 0.85f,
-          )
+          when (
+            tabSlideDirectionForTransition(
+              fromRoute = initialState.destination.route,
+              toRoute = targetState.destination.route,
+              requireBothPrimary = true,
+            )
+          ) {
+            TabSlideDirection.FROM_LEFT ->
+              slideInHorizontally(
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                initialOffsetX = { fullWidth -> -fullWidth },
+              )
+            TabSlideDirection.FROM_RIGHT ->
+              slideInHorizontally(
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                initialOffsetX = { fullWidth -> fullWidth },
+              )
+            null ->
+              slideInHorizontally(
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                initialOffsetX = { fullWidth -> -fullWidth / 6 },
+              ) + fadeIn(
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                initialAlpha = 0.85f,
+              )
+          }
         },
         popExitTransition = {
-          slideOutHorizontally(
-            animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-            targetOffsetX = { fullWidth -> fullWidth },
-          )
+          when (
+            tabSlideDirectionForTransition(
+              fromRoute = initialState.destination.route,
+              toRoute = targetState.destination.route,
+              requireBothPrimary = true,
+            )
+          ) {
+            TabSlideDirection.FROM_LEFT ->
+              slideOutHorizontally(
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                targetOffsetX = { fullWidth -> fullWidth },
+              )
+            TabSlideDirection.FROM_RIGHT ->
+              slideOutHorizontally(
+                animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+                targetOffsetX = { fullWidth -> -fullWidth },
+              )
+            null ->
+              slideOutHorizontally(
+                animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                targetOffsetX = { fullWidth -> fullWidth },
+              )
+          }
         },
       ) {
         composable(UGymRoutes.AUTH) {
@@ -386,15 +428,7 @@ private fun UGymAppContent(
           )
         }
 
-        composable(
-          route = UGymRoutes.HOME,
-          enterTransition = {
-            slideInHorizontally(
-              animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
-              initialOffsetX = { fullWidth -> -fullWidth },
-            )
-          },
-        ) {
+        composable(UGymRoutes.HOME) {
           HomeScreen(
             state = state,
             strings = strings,
