@@ -6,9 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,13 +15,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -32,27 +33,34 @@ import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.i18n.LocalUGymStrings
 import com.example.ui.theme.UGymThemeDefaults
 import kotlinx.coroutines.delay
 
@@ -77,7 +85,6 @@ private data class FeedbackPalette(
   val contentColor: Color,
   val accentColor: Color,
   val onAccentColor: Color,
-  val iconBgColor: Color,
   val borderColor: Color,
   val defaultTitle: String,
   val icon: ImageVector,
@@ -87,6 +94,7 @@ private data class FeedbackPalette(
 private fun feedbackPalette(category: FeedbackCategory): FeedbackPalette {
   val ext = UGymThemeDefaults.extendedColors
   val scheme = MaterialTheme.colorScheme
+  val strings = LocalUGymStrings.current
   val cleanSurface = scheme.surface
   return when (category) {
     FeedbackCategory.SUCCESS ->
@@ -95,9 +103,8 @@ private fun feedbackPalette(category: FeedbackCategory): FeedbackPalette {
         contentColor = scheme.onSurface,
         accentColor = ext.success,
         onAccentColor = ext.onSuccess,
-        iconBgColor = Color.Transparent,
-        borderColor = ext.success.copy(alpha = 0.55f),
-        defaultTitle = "Готово",
+        borderColor = ext.success.copy(alpha = 0.70f),
+        defaultTitle = strings.feedbackSuccessTitle,
         icon = Icons.Filled.CheckCircle,
       )
     FeedbackCategory.ERROR ->
@@ -106,9 +113,8 @@ private fun feedbackPalette(category: FeedbackCategory): FeedbackPalette {
         contentColor = scheme.onSurface,
         accentColor = scheme.error,
         onAccentColor = scheme.onError,
-        iconBgColor = Color.Transparent,
-        borderColor = scheme.error.copy(alpha = 0.55f),
-        defaultTitle = "Ошибка",
+        borderColor = scheme.error.copy(alpha = 0.72f),
+        defaultTitle = strings.feedbackErrorTitle,
         icon = Icons.Filled.ErrorOutline,
       )
     FeedbackCategory.WARNING ->
@@ -117,9 +123,8 @@ private fun feedbackPalette(category: FeedbackCategory): FeedbackPalette {
         contentColor = scheme.onSurface,
         accentColor = ext.warning,
         onAccentColor = ext.onWarning,
-        iconBgColor = Color.Transparent,
-        borderColor = ext.warning.copy(alpha = 0.55f),
-        defaultTitle = "Внимание",
+        borderColor = ext.warning.copy(alpha = 0.70f),
+        defaultTitle = strings.feedbackWarningTitle,
         icon = Icons.Filled.WarningAmber,
       )
     FeedbackCategory.INFO ->
@@ -128,9 +133,8 @@ private fun feedbackPalette(category: FeedbackCategory): FeedbackPalette {
         contentColor = scheme.onSurface,
         accentColor = scheme.primary,
         onAccentColor = scheme.onPrimary,
-        iconBgColor = Color.Transparent,
-        borderColor = scheme.primary.copy(alpha = 0.55f),
-        defaultTitle = "Уведомление",
+        borderColor = scheme.primary.copy(alpha = 0.70f),
+        defaultTitle = strings.feedbackInfoTitle,
         icon = Icons.Filled.Info,
       )
   }
@@ -141,11 +145,20 @@ fun UGymToastHost(
   feedback: AppFeedbackMessage?,
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier,
-  durationMillis: Long = 3_600L,
+  durationMillis: Long? = null,
 ) {
+  var dragOffsetY by remember(feedback?.id) { mutableFloatStateOf(0f) }
+
   LaunchedEffect(feedback?.id) {
     if (feedback != null) {
-      delay(durationMillis)
+      val resolvedDuration =
+        durationMillis
+          ?: when (feedback.category) {
+            FeedbackCategory.ERROR -> 5_200L
+            FeedbackCategory.WARNING -> 4_400L
+            else -> 3_600L
+          }
+      delay(resolvedDuration)
       onDismiss()
     }
   }
@@ -164,12 +177,34 @@ fun UGymToastHost(
       exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(),
     ) {
       val current = feedback ?: return@AnimatedVisibility
+      val liveMode =
+        if (current.category == FeedbackCategory.ERROR) LiveRegionMode.Assertive
+        else LiveRegionMode.Polite
       UGymFeedbackBanner(
         message = current.message,
         title = current.title,
         category = current.category,
         onDismiss = onDismiss,
-        modifier = Modifier.widthIn(max = 560.dp),
+        modifier =
+          Modifier
+            .widthIn(max = 560.dp)
+            .graphicsLayer { translationY = dragOffsetY.coerceAtMost(0f) }
+            .semantics { liveRegion = liveMode }
+            .pointerInput(current.id) {
+              detectVerticalDragGestures(
+                onDragEnd = {
+                  if (dragOffsetY < -48f) {
+                    onDismiss()
+                  } else {
+                    dragOffsetY = 0f
+                  }
+                },
+                onDragCancel = { dragOffsetY = 0f },
+                onVerticalDrag = { _, dragAmount ->
+                  dragOffsetY = (dragOffsetY + dragAmount).coerceAtMost(0f)
+                },
+              )
+            },
       )
     }
   }
@@ -184,6 +219,8 @@ fun UGymFeedbackBanner(
   onDismiss: (() -> Unit)? = null,
 ) {
   val palette = feedbackPalette(category)
+  val strings = LocalUGymStrings.current
+  val maxMsgLines = if (category == FeedbackCategory.ERROR) 5 else 3
 
   Surface(
     modifier = modifier.fillMaxWidth(),
@@ -193,9 +230,12 @@ fun UGymFeedbackBanner(
     shadowElevation = if (onDismiss != null) 8.dp else 0.dp,
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(start = 14.dp, top = 8.dp, bottom = 8.dp, end = if (onDismiss != null) 4.dp else 14.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(12.dp),
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
       Icon(
         imageVector = palette.icon,
@@ -205,7 +245,7 @@ fun UGymFeedbackBanner(
       )
 
       Column(
-        modifier = Modifier.weight(1f),
+        modifier = Modifier.weight(1f).padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
       ) {
         Text(
@@ -218,29 +258,21 @@ fun UGymFeedbackBanner(
         Text(
           text = message,
           style = MaterialTheme.typography.bodySmall,
-          color = palette.contentColor.copy(alpha = 0.85f),
-          maxLines = 3,
+          color = palette.contentColor.copy(alpha = 0.88f),
+          maxLines = maxMsgLines,
           overflow = TextOverflow.Ellipsis,
         )
       }
 
       if (onDismiss != null) {
-        Box(
-          modifier =
-            Modifier
-              .size(32.dp)
-              .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = ripple(bounded = false, radius = 18.dp, color = palette.accentColor),
-                role = Role.Button,
-                onClick = onDismiss,
-              ),
-          contentAlignment = Alignment.Center,
+        IconButton(
+          onClick = onDismiss,
+          modifier = Modifier.size(48.dp),
         ) {
           Icon(
             imageVector = Icons.Outlined.Close,
-            contentDescription = "Закрыть",
-            tint = palette.contentColor.copy(alpha = 0.7f),
+            contentDescription = strings.closeButton,
+            tint = palette.contentColor.copy(alpha = 0.78f),
             modifier = Modifier.size(18.dp),
           )
         }
@@ -259,19 +291,21 @@ fun UGymPopupDialog(
   onDismiss: () -> Unit,
   description: String? = null,
   iconOverride: ImageVector? = null,
+  isConfirmLoading: Boolean = false,
   content: (@Composable () -> Unit)? = null,
 ) {
   val palette = feedbackPalette(category)
 
   Dialog(
-    onDismissRequest = onDismiss,
+    onDismissRequest = { if (!isConfirmLoading) onDismiss() },
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
     Surface(
       modifier =
         Modifier
           .fillMaxWidth()
-          .padding(horizontal = 24.dp)
+          .imePadding()
+          .padding(horizontal = 24.dp, vertical = 16.dp)
           .widthIn(max = 420.dp),
       shape = RoundedCornerShape(20.dp),
       color = MaterialTheme.colorScheme.surface,
@@ -279,7 +313,11 @@ fun UGymPopupDialog(
       shadowElevation = 10.dp,
     ) {
       Column(
-        modifier = Modifier.fillMaxWidth().padding(22.dp),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
       ) {
@@ -330,12 +368,14 @@ fun UGymPopupDialog(
           UGymSecondaryButton(
             text = cancelText,
             onClick = onDismiss,
+            enabled = !isConfirmLoading,
             modifier = Modifier.weight(1f),
           )
 
           Button(
             onClick = onConfirm,
-            modifier = Modifier.weight(1f).height(46.dp),
+            enabled = !isConfirmLoading,
+            modifier = Modifier.weight(1f).height(48.dp),
             shape = CircleShape,
             colors =
               ButtonDefaults.buttonColors(
@@ -344,14 +384,22 @@ fun UGymPopupDialog(
               ),
             contentPadding = PaddingValues(horizontal = 12.dp),
           ) {
-            Text(
-              text = confirmText,
-              style = MaterialTheme.typography.labelLarge,
-              textAlign = TextAlign.Center,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-              modifier = Modifier.fillMaxWidth(),
-            )
+            if (isConfirmLoading) {
+              CircularProgressIndicator(
+                color = palette.onAccentColor,
+                strokeWidth = 2.dp,
+                modifier = Modifier.size(18.dp),
+              )
+            } else {
+              Text(
+                text = confirmText,
+                style = MaterialTheme.typography.labelLarge,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
+              )
+            }
           }
         }
       }

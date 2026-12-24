@@ -18,6 +18,8 @@ class PreferencesStore(private val context: Context) {
   private val keyAuthToken = stringPreferencesKey("auth_token")
   private val keyDeviceToken = stringPreferencesKey("device_token")
   private val keyAvatarUri = stringPreferencesKey("avatar_uri")
+  private val keyProfileName = stringPreferencesKey("profile_name_override")
+  private val keyProfilePhone = stringPreferencesKey("profile_phone_override")
 
   val languageFlow: Flow<AppLanguage> =
     context.ugymDataStore.data.map { prefs ->
@@ -39,6 +41,12 @@ class PreferencesStore(private val context: Context) {
 
   val avatarUriFlow: Flow<String?> =
     context.ugymDataStore.data.map { prefs -> prefs[keyAvatarUri] }
+
+  val profileNameFlow: Flow<String?> =
+    context.ugymDataStore.data.map { prefs -> prefs[keyProfileName] }
+
+  val profilePhoneFlow: Flow<String?> =
+    context.ugymDataStore.data.map { prefs -> prefs[keyProfilePhone] }
 
   suspend fun setLanguage(language: AppLanguage) {
     context.ugymDataStore.edit { it[keyLanguage] = language.code }
@@ -67,6 +75,13 @@ class PreferencesStore(private val context: Context) {
   suspend fun setAvatarUri(uri: String?) {
     context.ugymDataStore.edit {
       if (uri == null) it.remove(keyAvatarUri) else it[keyAvatarUri] = uri
+    }
+  }
+
+  suspend fun setProfileOverride(name: String?, phone: String?) {
+    context.ugymDataStore.edit {
+      if (name == null) it.remove(keyProfileName) else it[keyProfileName] = name
+      if (phone == null) it.remove(keyProfilePhone) else it[keyProfilePhone] = phone
     }
   }
 }

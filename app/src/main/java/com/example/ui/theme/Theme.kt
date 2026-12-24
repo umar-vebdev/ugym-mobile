@@ -15,6 +15,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.example.ui.i18n.AppLanguage
+import com.example.ui.i18n.LocalUGymStrings
+import com.example.ui.i18n.stringsFor
 
 @Immutable
 data class UGymExtendedColors(
@@ -32,6 +35,8 @@ data class UGymExtendedColors(
   val accentSoftBorder: Color,
   val accentIconBg: Color,
   val photoOverlayBg: Color,
+  val bottomBarBg: Color,
+  val bottomBarBorder: Color,
   // Signature X monochrome inverse CTA pill (white on dark, black on light)
   val ctaContainer: Color,
   val onCtaContainer: Color,
@@ -44,16 +49,18 @@ private val LightExtendedColors =
     onSuccess = OnSuccess,
     successContainer = SuccessContainer,
     onSuccessContainer = OnSuccessContainer,
-    successBorder = Success.copy(alpha = 0.34f),
+    successBorder = Success.copy(alpha = 0.42f),
     warning = Warning,
     onWarning = OnWarning,
     warningContainer = WarningContainer,
     onWarningContainer = OnWarningContainer,
-    warningBorder = Warning.copy(alpha = 0.34f),
-    accentSoftBg = Color(0x123B6FD8),
-    accentSoftBorder = Color(0x473B6FD8),
-    accentIconBg = Color(0x143B6FD8),
+    warningBorder = Warning.copy(alpha = 0.42f),
+    accentSoftBg = LightPrimary.copy(alpha = 0.10f),
+    accentSoftBorder = LightPrimary.copy(alpha = 0.36f),
+    accentIconBg = LightPrimary.copy(alpha = 0.10f),
     photoOverlayBg = Color(0xCC0F1419),
+    bottomBarBg = Color(0xF7FFFFFF),
+    bottomBarBorder = LightOutlineVariant,
     ctaContainer = Color(0xFF0F1419),
     onCtaContainer = Color(0xFFFFFFFF),
     isDark = false,
@@ -63,18 +70,20 @@ private val DarkExtendedColors =
   UGymExtendedColors(
     success = DarkSuccess,
     onSuccess = DarkOnSuccess,
-    successContainer = Color(0x1A34C78A),
-    onSuccessContainer = DarkSuccess,
-    successBorder = Color(0x4734C78A),
+    successContainer = DarkSuccessContainer,
+    onSuccessContainer = DarkOnSuccessContainer,
+    successBorder = Color(0x5234C78A),
     warning = DarkWarning,
     onWarning = DarkOnWarning,
-    warningContainer = Color(0x1AE5A93C),
-    onWarningContainer = DarkWarning,
-    warningBorder = Color(0x47E5A93C),
-    accentSoftBg = Color(0x166B9DFC),
-    accentSoftBorder = Color(0x4D6B9DFC),
-    accentIconBg = Color(0x1A6B9DFC),
+    warningContainer = DarkWarningContainer,
+    onWarningContainer = DarkOnWarningContainer,
+    warningBorder = Color(0x52E5A93C),
+    accentSoftBg = DarkPrimary.copy(alpha = 0.14f),
+    accentSoftBorder = DarkPrimary.copy(alpha = 0.42f),
+    accentIconBg = DarkPrimary.copy(alpha = 0.14f),
     photoOverlayBg = Color(0xCC000000),
+    bottomBarBg = Color(0xF20D0F12),
+    bottomBarBorder = DarkOutlineVariant,
     ctaContainer = Color(0xFFEFF3F4),
     onCtaContainer = Color(0xFF0F1419),
     isDark = true,
@@ -176,10 +185,12 @@ object UGymThemeDefaults {
 @Composable
 fun UGymTheme(
   darkTheme: Boolean = true,
+  language: AppLanguage = AppLanguage.RU,
   content: @Composable () -> Unit,
 ) {
   val colorScheme = if (darkTheme) UGymDarkColorScheme else UGymLightColorScheme
   val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
+  val strings = stringsFor(language)
   val softRippleConfiguration =
     RippleConfiguration(
       color = colorScheme.onSurface,
@@ -194,6 +205,7 @@ fun UGymTheme(
 
   CompositionLocalProvider(
     LocalUGymColors provides extendedColors,
+    LocalUGymStrings provides strings,
     LocalRippleConfiguration provides softRippleConfiguration,
   ) {
     MaterialTheme(

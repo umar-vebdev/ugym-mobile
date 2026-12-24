@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,29 +12,39 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.outlined.CalendarToday
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,15 +54,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.FeedbackCategory
 import com.example.ui.components.LanguageTogglePill
-import com.example.ui.components.DirectionalTabContent
 import com.example.ui.components.SegmentedTabBar
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymFeedbackBanner
@@ -63,35 +79,143 @@ import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.viewmodel.UGymUiState
 import com.example.ui.viewmodel.formatTimerMmSs
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 
+private val EMAIL_REGEX = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+private val YMD_REGEX = Regex("^\\d{4}-\\d{2}-\\d{2}$")
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthScreen(
   state: UGymUiState,
   strings: UGymStrings,
   onToggleLanguage: () -> Unit,
+  onClearError: () -> Unit = {},
   onGuestCatalog: () -> Unit,
   onSignIn: (String, String) -> Unit,
-  onRegister: (fullName: String, email: String, birthDate: String, password: String, phone: String?) -> Unit,
+  onRegister: (
+    fullName: String,
+    email: String,
+    birthDate: String,
+    password: String,
+    phone: String?,
+    onSuccess: () -> Unit,
+  ) -> Unit,
   onVerifyOtp: (String) -> Unit,
   onResendOtp: (String) -> Unit,
   onConfirmLater: () -> Unit,
-  onResetPassword: (email: String, code: String, newPassword: String) -> Unit = { _, _, _ -> },
+  onResetPassword: (email: String, code: String, newPassword: String, onSuccess: () -> Unit) -> Unit = { _, _, _, _ -> },
 ) {
+  val focusManager = LocalFocusManager.current
   var selectedTab by rememberSaveable { mutableIntStateOf(0) }
-  var loginIdentity by rememberSaveable { mutableStateOf("rustam.saidov@mail.tj") }
-  var loginPassword by rememberSaveable { mutableStateOf("password123") }
+  var loginIdentity by rememberSaveable { mutableStateOf("") }
+  var loginPassword by rememberSaveable { mutableStateOf("") }
+  var loginPasswordVisible by rememberSaveable { mutableStateOf(false) }
 
   var regName by rememberSaveable { mutableStateOf("") }
   var regEmail by rememberSaveable { mutableStateOf("") }
   var regPhone by rememberSaveable { mutableStateOf("") }
   var regPassword by rememberSaveable { mutableStateOf("") }
-  var regBirthDate by rememberSaveable { mutableStateOf("1998-05-14") }
-  var pdpaAccepted by rememberSaveable { mutableStateOf(true) }
+  var regPasswordVisible by rememberSaveable { mutableStateOf(false) }
+  var regBirthDate by rememberSaveable { mutableStateOf("") }
+  var pdpaAccepted by rememberSaveable { mutableStateOf(false) }
+  var showDatePicker by remember { mutableStateOf(false) }
 
-  var otpCode by rememberSaveable { mutableStateOf("482916") }
-  var otpEmail by rememberSaveable { mutableStateOf(state.authEmailForOtp.ifBlank { state.user.email }) }
+  var otpCode by rememberSaveable { mutableStateOf("") }
+  var otpEmail by rememberSaveable { mutableStateOf(state.authEmailForOtp) }
   var showResetPassword by rememberSaveable { mutableStateOf(false) }
   var newResetPassword by rememberSaveable { mutableStateOf("") }
+  var resetPasswordVisible by rememberSaveable { mutableStateOf(false) }
+
+  var localError by rememberSaveable { mutableStateOf<String?>(null) }
+
+  LaunchedEffect(state.authEmailForOtp) {
+    if (state.authEmailForOtp.isNotBlank()) {
+      otpEmail = state.authEmailForOtp
+    }
+  }
+
+  val displayedError = localError ?: state.authErrorMessage
+
+  if (showDatePicker) {
+    val pickerState = rememberDatePickerState()
+    DatePickerDialog(
+      onDismissRequest = { showDatePicker = false },
+      confirmButton = {
+        TextButton(
+          onClick = {
+            pickerState.selectedDateMillis?.let { millis ->
+              val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("UTC")
+              }
+              regBirthDate = fmt.format(Date(millis))
+              localError = null
+            }
+            showDatePicker = false
+          },
+        ) {
+          Text(strings.calendarApplyBtn)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showDatePicker = false }) {
+          Text(strings.cancelButton)
+        }
+      },
+    ) {
+      DatePicker(state = pickerState)
+    }
+  }
+
+  fun clearAllErrors() {
+    localError = null
+    onClearError()
+  }
+
+  fun submitLogin() {
+    clearAllErrors()
+    if (loginIdentity.isBlank() || loginPassword.isBlank()) {
+      localError = strings.authErrorEmptyFields
+      return
+    }
+    focusManager.clearFocus()
+    onSignIn(loginIdentity.trim(), loginPassword)
+  }
+
+  fun submitRegister() {
+    clearAllErrors()
+    val cleanEmail = regEmail.trim()
+    when {
+      regName.isBlank() || cleanEmail.isBlank() || regPassword.isBlank() || regBirthDate.isBlank() ->
+        localError = strings.authErrorEmptyFields
+      !EMAIL_REGEX.matches(cleanEmail) ->
+        localError = strings.authErrorInvalidEmail
+      regPassword.length < 8 ->
+        localError = strings.authErrorShortPassword
+      !YMD_REGEX.matches(regBirthDate.trim()) ->
+        localError = strings.authErrorInvalidDate
+      !pdpaAccepted ->
+        localError = strings.authErrorPdpaRequired
+      else -> {
+        focusManager.clearFocus()
+        onRegister(
+          regName.trim(),
+          cleanEmail,
+          regBirthDate.trim(),
+          regPassword,
+          regPhone.trim().takeIf { it.isNotEmpty() },
+        ) {
+          otpEmail = cleanEmail
+          showResetPassword = false
+          otpCode = ""
+          selectedTab = 2
+        }
+      }
+    }
+  }
 
   Box(
     modifier =
@@ -130,7 +254,7 @@ fun AuthScreen(
           ) {
             Icon(
               imageVector = Icons.Filled.FitnessCenter,
-              contentDescription = "uGym",
+              contentDescription = null,
               tint = MaterialTheme.colorScheme.onPrimary,
               modifier = Modifier.size(20.dp),
             )
@@ -152,12 +276,14 @@ fun AuthScreen(
           )
           TextButton(
             onClick = onGuestCatalog,
-            modifier = Modifier.testTag("guest_catalog_button"),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("guest_catalog_button"),
           ) {
             Text(
               text = strings.guestCatalog,
               style = MaterialTheme.typography.labelMedium,
               color = MaterialTheme.colorScheme.primary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
           }
         }
@@ -165,8 +291,8 @@ fun AuthScreen(
 
       // Main Auth Content
       Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
       ) {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
           Text(
@@ -184,9 +310,20 @@ fun AuthScreen(
         SegmentedTabBar(
           tabs = listOf(strings.tabLogin, strings.tabRegister, strings.tabOtp),
           selectedIndex = selectedTab,
-          onSelect = { selectedTab = it },
-          useBorderedTrack = true,
+          onSelect = {
+            selectedTab = it
+            clearAllErrors()
+          },
         )
+
+        // Error banner ABOVE the card so it is never hidden behind the soft keyboard
+        if (displayedError != null) {
+          UGymFeedbackBanner(
+            message = displayedError,
+            category = FeedbackCategory.ERROR,
+            onDismiss = { clearAllErrors() },
+          )
+        }
 
         DirectionalTabContent(selectedIndex = selectedTab, label = "auth_tab_panel") { tab ->
           when (tab) {
@@ -194,13 +331,19 @@ fun AuthScreen(
               UGymCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                   modifier = Modifier.padding(16.dp),
-                  verticalArrangement = Arrangement.spacedBy(16.dp),
+                  verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                   UGymLabeledInput(
                     label = strings.labelEmailOrPhone,
                     value = loginIdentity,
-                    onValueChange = { loginIdentity = it },
+                    onValueChange = {
+                      loginIdentity = it
+                      clearAllErrors()
+                    },
                     placeholder = "name@mail.tj",
+                    keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next,
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     testTag = "login_identity_input",
                   )
 
@@ -215,22 +358,46 @@ fun AuthScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                       )
-                      Text(
-                        text = strings.forgotPassword,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier =
-                          Modifier
-                            .clickable { selectedTab = 2 }
-                            .padding(vertical = 4.dp),
-                      )
+                      TextButton(
+                        onClick = {
+                          clearAllErrors()
+                          val candidateEmail = loginIdentity.trim()
+                          if (EMAIL_REGEX.matches(candidateEmail)) {
+                            otpEmail = candidateEmail
+                            onResendOtp(candidateEmail)
+                          }
+                          showResetPassword = true
+                          selectedTab = 2
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                      ) {
+                        Text(
+                          text = strings.forgotPassword,
+                          style = MaterialTheme.typography.labelSmall,
+                          color = MaterialTheme.colorScheme.primary,
+                        )
+                      }
                     }
                     OutlinedTextField(
                       value = loginPassword,
-                      onValueChange = { loginPassword = it },
+                      onValueChange = {
+                        loginPassword = it
+                        clearAllErrors()
+                      },
                       modifier = Modifier.fillMaxWidth().testTag("login_password_input"),
                       singleLine = true,
-                      visualTransformation = PasswordVisualTransformation(),
+                      visualTransformation =
+                        if (loginPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                      trailingIcon = {
+                        IconButton(onClick = { loginPasswordVisible = !loginPasswordVisible }) {
+                          Icon(
+                            imageVector = if (loginPasswordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (loginPasswordVisible) strings.hidePassword else strings.showPassword,
+                          )
+                        }
+                      },
+                      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                      keyboardActions = KeyboardActions(onDone = { submitLogin() }),
                       shape = RoundedCornerShape(12.dp),
                       textStyle = MaterialTheme.typography.bodyMedium,
                       colors = authFieldColors(),
@@ -239,7 +406,8 @@ fun AuthScreen(
 
                   UGymPrimaryButton(
                     text = strings.btnSignIn,
-                    onClick = { onSignIn(loginIdentity, loginPassword) },
+                    onClick = { submitLogin() },
+                    isLoading = state.isAuthLoading,
                     height = 48.dp,
                     modifier = Modifier.fillMaxWidth().testTag("login_submit_button"),
                   )
@@ -250,29 +418,44 @@ fun AuthScreen(
               UGymCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                   modifier = Modifier.padding(16.dp),
-                  verticalArrangement = Arrangement.spacedBy(14.dp),
+                  verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                   UGymLabeledInput(
                     label = strings.labelFullName,
                     value = regName,
-                    onValueChange = { regName = it },
-                    placeholder = "Рустам Саидов",
+                    onValueChange = {
+                      regName = it
+                      clearAllErrors()
+                    },
+                    placeholder = strings.placeholderFullName,
+                    imeAction = ImeAction.Next,
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     testTag = "register_name_input",
                   )
                   UGymLabeledInput(
                     label = strings.labelEmailOtp,
                     value = regEmail,
-                    onValueChange = { regEmail = it },
+                    onValueChange = {
+                      regEmail = it
+                      clearAllErrors()
+                    },
                     placeholder = "name@mail.tj",
                     keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next,
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     testTag = "register_email_input",
                   )
                   UGymLabeledInput(
-                    label = "Телефон (необязательно)",
+                    label = strings.labelPhoneOptional,
                     value = regPhone,
-                    onValueChange = { regPhone = it },
+                    onValueChange = {
+                      regPhone = it
+                      clearAllErrors()
+                    },
                     placeholder = "+992900000000",
                     keyboardType = KeyboardType.Phone,
+                    imeAction = ImeAction.Next,
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     testTag = "register_phone_input",
                   )
                   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -283,63 +466,106 @@ fun AuthScreen(
                     )
                     OutlinedTextField(
                       value = regPassword,
-                      onValueChange = { regPassword = it },
+                      onValueChange = {
+                        regPassword = it
+                        clearAllErrors()
+                      },
                       placeholder = {
                         Text(
-                          text = "Минимум 8 символов",
+                          text = strings.passwordMinHint,
                           style = MaterialTheme.typography.bodyMedium,
                           color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                       },
                       modifier = Modifier.fillMaxWidth().testTag("register_password_input"),
                       singleLine = true,
-                      visualTransformation = PasswordVisualTransformation(),
+                      visualTransformation =
+                        if (regPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                      trailingIcon = {
+                        IconButton(onClick = { regPasswordVisible = !regPasswordVisible }) {
+                          Icon(
+                            imageVector = if (regPasswordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = if (regPasswordVisible) strings.hidePassword else strings.showPassword,
+                          )
+                        }
+                      },
+                      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                      keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                       shape = RoundedCornerShape(12.dp),
                       textStyle = MaterialTheme.typography.bodyMedium,
                       colors = authFieldColors(),
                     )
                   }
-                  UGymLabeledInput(
-                    label = strings.labelBirthDate,
-                    value = regBirthDate,
-                    onValueChange = { regBirthDate = it },
-                    placeholder = "YYYY-MM-DD",
-                    testTag = "register_bday_input",
-                  )
+                  Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                      text = strings.labelBirthDate,
+                      style = MaterialTheme.typography.labelMedium,
+                      color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    OutlinedTextField(
+                      value = regBirthDate,
+                      onValueChange = {
+                        regBirthDate = it
+                        clearAllErrors()
+                      },
+                      placeholder = {
+                        Text(
+                          text = "YYYY-MM-DD",
+                          style = MaterialTheme.typography.bodyMedium,
+                          color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                      },
+                      trailingIcon = {
+                        IconButton(onClick = { showDatePicker = true }) {
+                          Icon(
+                            imageVector = Icons.Outlined.CalendarToday,
+                            contentDescription = strings.labelBirthDate,
+                          )
+                        }
+                      },
+                      modifier = Modifier.fillMaxWidth().testTag("register_bday_input"),
+                      singleLine = true,
+                      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                      keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+                      shape = RoundedCornerShape(12.dp),
+                      textStyle = MaterialTheme.typography.bodyMedium,
+                      colors = authFieldColors(),
+                    )
+                  }
                   Row(
                     modifier =
                       Modifier
                         .fillMaxWidth()
-                        .clickable { pdpaAccepted = !pdpaAccepted },
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .toggleable(
+                          value = pdpaAccepted,
+                          role = Role.Checkbox,
+                          onValueChange = {
+                            pdpaAccepted = it
+                            clearAllErrors()
+                          },
+                        )
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                   ) {
                     Checkbox(
                       checked = pdpaAccepted,
-                      onCheckedChange = { pdpaAccepted = it },
+                      onCheckedChange = null,
                       colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary),
                     )
                     Text(
                       text = strings.pdpaConsent,
                       style = MaterialTheme.typography.bodySmall,
                       color = MaterialTheme.colorScheme.onSurfaceVariant,
-                      modifier = Modifier.padding(top = 12.dp),
                     )
                   }
                   UGymPrimaryButton(
                     text = strings.btnCreateAccount,
-                    onClick = {
-                      onRegister(
-                        regName,
-                        regEmail,
-                        regBirthDate,
-                        regPassword.ifBlank { "password123" },
-                        regPhone.takeIf { it.isNotBlank() },
-                      )
-                      otpEmail = regEmail
-                      selectedTab = 2
-                    },
+                    onClick = { submitRegister() },
                     enabled = pdpaAccepted,
+                    isLoading = state.isAuthLoading,
                     height = 48.dp,
                     modifier = Modifier.fillMaxWidth().testTag("register_submit_button"),
                   )
@@ -350,50 +576,72 @@ fun AuthScreen(
               UGymCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                   modifier = Modifier.padding(16.dp),
-                  verticalArrangement = Arrangement.spacedBy(16.dp),
+                  verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
                   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                      text = strings.otpTitle,
+                      text = if (showResetPassword) strings.btnResetPassword else strings.otpTitle,
                       style = MaterialTheme.typography.titleMedium,
                       color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
-                      text = "${strings.otpSentPrefix} ${otpEmail.ifBlank { state.user.email }}",
-                      style = MaterialTheme.typography.bodySmall,
-                      color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    val targetLabel = otpEmail.ifBlank { state.user.email }
+                    if (targetLabel.isNotBlank()) {
+                      Text(
+                        text = "${strings.otpSentPrefix} $targetLabel",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                      )
+                    }
                   }
 
                   UGymLabeledInput(
-                    label = "Email",
+                    label = strings.labelEmail,
                     value = otpEmail,
-                    onValueChange = { otpEmail = it },
+                    onValueChange = {
+                      otpEmail = it
+                      clearAllErrors()
+                    },
                     placeholder = "name@mail.tj",
                     keyboardType = KeyboardType.Email,
+                    imeAction = ImeAction.Next,
+                    keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                     testTag = "otp_email_input",
                   )
 
                   if (showResetPassword) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                       Text(
-                        text = "Новый пароль",
+                        text = strings.labelNewPassword,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                       )
                       OutlinedTextField(
                         value = newResetPassword,
-                        onValueChange = { newResetPassword = it },
+                        onValueChange = {
+                          newResetPassword = it
+                          clearAllErrors()
+                        },
                         placeholder = {
                           Text(
-                            text = "Минимум 8 символов",
+                            text = strings.passwordMinHint,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                           )
                         },
                         modifier = Modifier.fillMaxWidth().testTag("reset_password_input"),
                         singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
+                        visualTransformation =
+                          if (resetPasswordVisible) VisualTransformation.None else PasswordVisualTransformation(),
+                        trailingIcon = {
+                          IconButton(onClick = { resetPasswordVisible = !resetPasswordVisible }) {
+                            Icon(
+                              imageVector = if (resetPasswordVisible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                              contentDescription = if (resetPasswordVisible) strings.hidePassword else strings.showPassword,
+                            )
+                          }
+                        },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                         shape = RoundedCornerShape(12.dp),
                         textStyle = MaterialTheme.typography.bodyMedium,
                         colors = authFieldColors(),
@@ -406,12 +654,18 @@ fun AuthScreen(
                     BasicTextField(
                       value = otpCode,
                       onValueChange = { raw ->
-                        val digits = raw.filter { it.isDigit() }.take(6)
-                        otpCode = digits
+                        otpCode = raw.filter { it.isDigit() }.take(6)
+                        clearAllErrors()
                       },
-                      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                      singleLine = true,
+                      keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                      keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
                       cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                      modifier = Modifier.fillMaxWidth().testTag("otp_code_input"),
+                      modifier =
+                        Modifier
+                          .fillMaxWidth()
+                          .semantics { contentDescription = strings.otpTitle }
+                          .testTag("otp_code_input"),
                       decorationBox = {
                         Row(
                           modifier = Modifier.fillMaxWidth(),
@@ -419,12 +673,10 @@ fun AuthScreen(
                         ) {
                           for (i in 0 until 6) {
                             val ch = otpCode.getOrNull(i)?.toString() ?: ""
+                            val isActive = i == otpCode.length.coerceAtMost(5)
                             val borderColor =
-                              if (ch.isNotEmpty() || i == otpCode.length) {
-                                MaterialTheme.colorScheme.primary
-                              } else {
-                                MaterialTheme.colorScheme.outlineVariant
-                              }
+                              if (isActive) MaterialTheme.colorScheme.primary
+                              else MaterialTheme.colorScheme.outlineVariant
                             Box(
                               modifier =
                                 Modifier
@@ -432,7 +684,7 @@ fun AuthScreen(
                                   .height(48.dp)
                                   .clip(RoundedCornerShape(12.dp))
                                   .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                  .border(1.dp, borderColor, RoundedCornerShape(12.dp)),
+                                  .border(if (isActive) 1.5.dp else 1.dp, borderColor, RoundedCornerShape(12.dp)),
                               contentAlignment = Alignment.Center,
                             ) {
                               Text(
@@ -447,68 +699,99 @@ fun AuthScreen(
                     )
                   }
 
-                  Button(
+                  UGymPrimaryButton(
+                    text = if (showResetPassword) strings.btnResetPassword else strings.btnConfirmEmail,
+                    isLoading = state.isAuthLoading,
                     onClick = {
+                      clearAllErrors()
+                      val targetEmail = otpEmail.trim().ifBlank { state.user.email }
+                      if (!EMAIL_REGEX.matches(targetEmail)) {
+                        localError = strings.authErrorInvalidEmail
+                        return@UGymPrimaryButton
+                      }
                       if (showResetPassword) {
-                        onResetPassword(otpEmail.ifBlank { state.user.email }, otpCode, newResetPassword)
+                        if (newResetPassword.length < 8) {
+                          localError = strings.authErrorShortPassword
+                          return@UGymPrimaryButton
+                        }
+                        onResetPassword(targetEmail, otpCode, newResetPassword) {
+                          showResetPassword = false
+                          newResetPassword = ""
+                          otpCode = ""
+                          selectedTab = 0
+                        }
                       } else {
                         onVerifyOtp(otpCode)
                       }
                     },
-                    modifier = Modifier.fillMaxWidth().height(50.dp).testTag("otp_confirm_button"),
-                    shape = RoundedCornerShape(12.dp),
-                  ) {
-                    Text(
-                      text = if (showResetPassword) "Сбросить пароль" else strings.btnConfirmEmail,
-                      style = MaterialTheme.typography.labelLarge,
-                    )
-                  }
+                    height = 48.dp,
+                    modifier = Modifier.fillMaxWidth().testTag("otp_confirm_button"),
+                  )
 
-                  Row(
+                  Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                   ) {
                     if (state.otpSecondsLeft > 0) {
                       Text(
                         text = "${strings.resendIn} ${formatTimerMmSs(state.otpSecondsLeft)}",
                         style = MonoTextStyles.small,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp),
                       )
                     } else {
-                      TextButton(onClick = { onResendOtp(otpEmail.ifBlank { state.user.email }) }) {
+                      TextButton(
+                        onClick = {
+                          val targetEmail = otpEmail.trim().ifBlank { state.user.email }
+                          if (EMAIL_REGEX.matches(targetEmail)) onResendOtp(targetEmail)
+                          else localError = strings.authErrorInvalidEmail
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                      ) {
                         Text(
                           text = strings.otpResendAction,
-                          style = MaterialTheme.typography.labelSmall,
+                          style = MaterialTheme.typography.labelMedium,
                           color = MaterialTheme.colorScheme.primary,
                         )
                       }
                     }
-                    TextButton(onClick = { showResetPassword = !showResetPassword }) {
-                      Text(
-                        text = if (showResetPassword) "Подтверждение email" else strings.forgotPassword,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                      )
-                    }
-                    TextButton(onClick = onConfirmLater) {
-                      Text(
-                        text = strings.confirmLater,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
-                      )
+
+                    Row(
+                      modifier = Modifier.fillMaxWidth(),
+                      horizontalArrangement = Arrangement.SpaceEvenly,
+                      verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                      TextButton(
+                        onClick = {
+                          showResetPassword = !showResetPassword
+                          clearAllErrors()
+                        },
+                        modifier = Modifier.heightIn(min = 48.dp),
+                      ) {
+                        Text(
+                          text = if (showResetPassword) strings.emailVerifyTitle else strings.forgotPassword,
+                          style = MaterialTheme.typography.labelSmall,
+                          color = MaterialTheme.colorScheme.primary,
+                        )
+                      }
+                      if (state.isAuthenticated) {
+                        TextButton(
+                          onClick = onConfirmLater,
+                          modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                          Text(
+                            text = strings.confirmLater,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                          )
+                        }
+                      }
                     }
                   }
                 }
               }
           }
-        }
-
-        if (state.authErrorMessage != null) {
-          UGymFeedbackBanner(
-            message = state.authErrorMessage,
-            category = FeedbackCategory.ERROR,
-          )
         }
       }
 
@@ -534,6 +817,8 @@ private fun UGymLabeledInput(
   placeholder: String,
   testTag: String,
   keyboardType: KeyboardType = KeyboardType.Text,
+  imeAction: ImeAction = ImeAction.Default,
+  keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
   Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
     Text(
@@ -553,7 +838,8 @@ private fun UGymLabeledInput(
       },
       modifier = Modifier.fillMaxWidth().testTag(testTag),
       singleLine = true,
-      keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+      keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+      keyboardActions = keyboardActions,
       shape = RoundedCornerShape(12.dp),
       textStyle = MaterialTheme.typography.bodyMedium,
       colors = authFieldColors(),

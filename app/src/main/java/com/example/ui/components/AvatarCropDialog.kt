@@ -28,7 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
@@ -63,15 +63,32 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.i18n.LocalUGymStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.max
 import kotlin.math.min
+
+private fun clampCropOffsets(
+  bmpW: Float,
+  bmpH: Float,
+  cropDiameterPx: Float,
+  newScale: Float,
+  x: Float,
+  y: Float,
+): Pair<Float, Float> {
+  if (cropDiameterPx <= 0f || bmpW <= 0f || bmpH <= 0f) return 0f to 0f
+  val baseScale = max(cropDiameterPx / bmpW, cropDiameterPx / bmpH)
+  val maxX = ((bmpW * baseScale * newScale - cropDiameterPx) / 2f).coerceAtLeast(0f)
+  val maxY = ((bmpH * baseScale * newScale - cropDiameterPx) / 2f).coerceAtLeast(0f)
+  return x.coerceIn(-maxX, maxX) to y.coerceIn(-maxY, maxY)
+}
 
 /**
  * Social-network style circular avatar editor with pinch-to-zoom, pan/drag,
@@ -86,10 +103,12 @@ fun AvatarCropDialog(
   val context = LocalContext.current
   val density = LocalDensity.current
   val scope = rememberCoroutineScope()
+  val strings = LocalUGymStrings.current
 
   var bitmap by remember(imageUri) { mutableStateOf<Bitmap?>(null) }
   var isLoading by remember(imageUri) { mutableStateOf(true) }
   var isSaving by remember { mutableStateOf(false) }
+  var errorMessage by remember(imageUri) { mutableStateOf<String?>(null) }
 
   var scale by remember(imageUri) { mutableFloatStateOf(1f) }
   var offsetX by remember(imageUri) { mutableFloatStateOf(0f) }
@@ -98,7 +117,11 @@ fun AvatarCropDialog(
 
   LaunchedEffect(imageUri) {
     isLoading = true
+    errorMessage = null
     bitmap = withContext(Dispatchers.IO) { decodeOrientedBitmap(context, imageUri, maxDim = 1600) }
+    if (bitmap == null) {
+      errorMessage = strings.cropDecodeError
+    }
     isLoading = false
   }
 
@@ -122,32 +145,34 @@ fun AvatarCropDialog(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        IconButton(onClick = { if (!isSaving) onDismiss() }) {
+        IconButton(
+          onClick = { if (!isSaving) onDismiss() },
+          enabled = !isSaving,
+        ) {
           Icon(
             imageVector = Icons.Filled.Close,
-            contentDescription = "Закрыть",
+            contentDescription = strings.closeButton,
             tint = Color.White,
           )
         }
         Text(
-          text = "Фото профиля",
+          text = strings.cropPhotoTitle,
           style = MaterialTheme.typography.titleMedium,
           color = Color.White,
         )
+        val canReset = !isSaving && (scale != 1f || offsetX != 0f || offsetY != 0f)
         IconButton(
           onClick = {
             scale = 1f
             offsetX = 0f
             offsetY = 0f
           },
-          enabled = scale != 1f || offsetX != 0f || offsetY != 0f,
+          enabled = canReset,
         ) {
           Icon(
             imageVector = Icons.Filled.Refresh,
-            contentDescription = "Сбросить",
-            tint =
-              if (scale != 1f || offsetX != 0f || offsetY != 0f) Color.White
-              else Color.White.copy(alpha = 0.3f),
+            contentDescription = strings.cropResetDesc,
+            tint = if (canReset) Color.White else Color.White.copy(alpha = 0.35f),
           )
         }
       }
@@ -166,43 +191,49 @@ fun AvatarCropDialog(
         if (isLoading) {
           CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
         } else if (bmp == null) {
-          Text(
-            text = "Не удалось открыть изображение",
-            style = MaterialTheme.typography.bodyMedium,
-            color = Color.White.copy(alpha = 0.7f),
-          )
+          Column(
+            modifier = Modifier.padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+          ) {
+            Text(
+              text = errorMessage ?: strings.cropDecodeError,
+              style = MaterialTheme.typography.bodyMedium,
+              color = Color.White.copy(alpha = 0.85f),
+              textAlign = TextAlign.Center,
+            )
+            UGymSecondaryButton(
+              text = strings.closeButton,
+              onClick = onDismiss,
+            )
+          }
         } else {
-          // Base scale so the shorter image side exactly fills the crop circle at scale = 1f
           val bmpW = bmp.width.toFloat()
           val bmpH = bmp.height.toFloat()
           val baseScale = max(cropDiameterPx / bmpW, cropDiameterPx / bmpH)
           val baseDisplayW = bmpW * baseScale
           val baseDisplayH = bmpH * baseScale
 
-          fun clampOffsets(newScale: Float, x: Float, y: Float): Pair<Float, Float> {
-            val maxX = ((baseDisplayW * newScale - cropDiameterPx) / 2f).coerceAtLeast(0f)
-            val maxY = ((baseDisplayH * newScale - cropDiameterPx) / 2f).coerceAtLeast(0f)
-            return x.coerceIn(-maxX, maxX) to y.coerceIn(-maxY, maxY)
-          }
-
           Box(
             modifier =
               Modifier
                 .fillMaxSize()
-                .pointerInput(bmp) {
+                .pointerInput(bmp, isSaving, cropDiameterPx) {
+                  if (isSaving) return@pointerInput
                   detectTransformGestures { _, pan, zoom, _ ->
                     val nextScale = (scale * zoom).coerceIn(1f, 4f)
-                    val (cx, cy) = clampOffsets(nextScale, offsetX + pan.x, offsetY + pan.y)
+                    val (cx, cy) = clampCropOffsets(bmpW, bmpH, cropDiameterPx, nextScale, offsetX + pan.x, offsetY + pan.y)
                     scale = nextScale
                     offsetX = cx
                     offsetY = cy
                   }
                 }
-                .pointerInput(bmp) {
+                .pointerInput(bmp, isSaving, cropDiameterPx) {
+                  if (isSaving) return@pointerInput
                   detectTapGestures(
                     onDoubleTap = {
                       val nextScale = if (scale > 1.3f) 1f else 2.2f
-                      val (cx, cy) = clampOffsets(nextScale, offsetX, offsetY)
+                      val (cx, cy) = clampCropOffsets(bmpW, bmpH, cropDiameterPx, nextScale, offsetX, offsetY)
                       scale = nextScale
                       offsetX = cx
                       offsetY = cy
@@ -240,7 +271,6 @@ fun AvatarCropDialog(
               val radius = cropDiameterPx / 2f
               val center = Offset(size.width / 2f, size.height / 2f)
 
-              // Dark backdrop outside the circle
               drawRect(color = Color.Black.copy(alpha = 0.66f))
               drawCircle(
                 color = Color.Transparent,
@@ -249,8 +279,8 @@ fun AvatarCropDialog(
                 blendMode = BlendMode.Clear,
               )
 
-              // Subtle rule-of-thirds guides inside circle
-              val guideColor = Color.White.copy(alpha = 0.16f)
+              val guideColor = Color.White.copy(alpha = 0.20f)
+              val guideStrokePx = 0.75.dp.toPx()
               val third = cropDiameterPx / 3f
               val left = center.x - radius
               val top = center.y - radius
@@ -261,7 +291,7 @@ fun AvatarCropDialog(
                   color = guideColor,
                   start = Offset(x, center.y - dy),
                   end = Offset(x, center.y + dy),
-                  strokeWidth = 1f,
+                  strokeWidth = guideStrokePx,
                 )
                 val y = top + third * i
                 val dx = kotlin.math.sqrt((radius * radius - (y - center.y) * (y - center.y)).coerceAtLeast(0f))
@@ -269,11 +299,10 @@ fun AvatarCropDialog(
                   color = guideColor,
                   start = Offset(center.x - dx, y),
                   end = Offset(center.x + dx, y),
-                  strokeWidth = 1f,
+                  strokeWidth = guideStrokePx,
                 )
               }
 
-              // Crisp circular border
               drawCircle(
                 color = Color.White.copy(alpha = 0.88f),
                 radius = radius,
@@ -294,6 +323,16 @@ fun AvatarCropDialog(
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
+        if (errorMessage != null && bitmap != null) {
+          Text(
+            text = errorMessage!!,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
+          )
+        }
+
         if (bitmap != null) {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -303,36 +342,33 @@ fun AvatarCropDialog(
             Text(
               text = "1×",
               style = MaterialTheme.typography.labelSmall,
-              color = Color.White.copy(alpha = 0.65f),
+              color = Color.White.copy(alpha = 0.72f),
             )
             Slider(
               value = scale,
+              enabled = !isSaving,
               onValueChange = { nextScale ->
                 val bmp = bitmap ?: return@Slider
+                val cropPx = measuredCropPx
+                if (cropPx <= 0f) return@Slider
                 scale = nextScale
-                // Re-clamp offsets when zooming out via slider
-                val bmpW = bmp.width.toFloat()
-                val bmpH = bmp.height.toFloat()
-                val approxCrop = with(density) { 300.dp.toPx() }
-                val baseScale = max(approxCrop / bmpW, approxCrop / bmpH)
-                val maxX = ((bmpW * baseScale * nextScale - approxCrop) / 2f).coerceAtLeast(0f)
-                val maxY = ((bmpH * baseScale * nextScale - approxCrop) / 2f).coerceAtLeast(0f)
-                offsetX = offsetX.coerceIn(-maxX, maxX)
-                offsetY = offsetY.coerceIn(-maxY, maxY)
+                val (cx, cy) = clampCropOffsets(bmp.width.toFloat(), bmp.height.toFloat(), cropPx, nextScale, offsetX, offsetY)
+                offsetX = cx
+                offsetY = cy
               },
               valueRange = 1f..4f,
               colors =
                 SliderDefaults.colors(
                   thumbColor = MaterialTheme.colorScheme.primary,
                   activeTrackColor = MaterialTheme.colorScheme.primary,
-                  inactiveTrackColor = Color.White.copy(alpha = 0.20f),
+                  inactiveTrackColor = Color.White.copy(alpha = 0.24f),
                 ),
               modifier = Modifier.weight(1f),
             )
             Text(
               text = "4×",
               style = MaterialTheme.typography.labelSmall,
-              color = Color.White.copy(alpha = 0.65f),
+              color = Color.White.copy(alpha = 0.72f),
             )
           }
         }
@@ -344,12 +380,13 @@ fun AvatarCropDialog(
         ) {
           TextButton(
             onClick = { if (!isSaving) onDismiss() },
+            enabled = !isSaving,
             modifier = Modifier.weight(1f).height(48.dp),
           ) {
             Text(
-              text = "Отмена",
+              text = strings.cancelButton,
               style = MaterialTheme.typography.labelLarge,
-              color = Color.White.copy(alpha = 0.85f),
+              color = Color.White.copy(alpha = 0.88f),
             )
           }
 
@@ -358,6 +395,7 @@ fun AvatarCropDialog(
               val bmp = bitmap ?: return@Button
               if (isSaving) return@Button
               isSaving = true
+              errorMessage = null
               scope.launch {
                 val croppedUri =
                   withContext(Dispatchers.IO) {
@@ -374,12 +412,12 @@ fun AvatarCropDialog(
                 if (croppedUri != null) {
                   onConfirm(croppedUri)
                 } else {
-                  onDismiss()
+                  errorMessage = strings.cropDecodeError
                 }
               }
             },
             enabled = bitmap != null && !isSaving,
-            shape = RoundedCornerShape(14.dp),
+            shape = CircleShape,
             colors =
               ButtonDefaults.buttonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
@@ -394,7 +432,7 @@ fun AvatarCropDialog(
                 modifier = Modifier.size(18.dp),
               )
             } else {
-              Text(text = "Готово", style = MaterialTheme.typography.labelLarge)
+              Text(text = strings.cropDoneBtn, style = MaterialTheme.typography.labelLarge)
             }
           }
         }
@@ -443,6 +481,14 @@ private fun decodeOrientedBitmap(
       ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
       ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
       ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+      ExifInterface.ORIENTATION_TRANSPOSE -> {
+        matrix.postRotate(90f)
+        matrix.preScale(-1f, 1f)
+      }
+      ExifInterface.ORIENTATION_TRANSVERSE -> {
+        matrix.postRotate(270f)
+        matrix.preScale(-1f, 1f)
+      }
     }
 
     if (matrix.isIdentity) {
@@ -474,15 +520,13 @@ private fun cropAvatarToCache(
     val displayedW = bmpW * baseScale * scale
     val displayedH = bmpH * baseScale * scale
 
-    // Visible crop rect in displayed image coordinates (center +/- displayCropPx/2 shifted by -offset)
     val visibleLeft = (displayedW - displayCropPx) / 2f - offsetX
     val visibleTop = (displayedH - displayCropPx) / 2f - offsetY
 
-    // Convert to source bitmap pixels
     val totalScale = baseScale * scale
-    val srcLeft = (visibleLeft / totalScale).coerceIn(0f, bmpW)
-    val srcTop = (visibleTop / totalScale).coerceIn(0f, bmpH)
     val srcSize = (displayCropPx / totalScale).coerceAtMost(min(bmpW, bmpH))
+    val srcLeft = (visibleLeft / totalScale).coerceIn(0f, (bmpW - srcSize).coerceAtLeast(0f))
+    val srcTop = (visibleTop / totalScale).coerceIn(0f, (bmpH - srcSize).coerceAtLeast(0f))
     val srcRight = (srcLeft + srcSize).coerceAtMost(bmpW)
     val srcBottom = (srcTop + srcSize).coerceAtMost(bmpH)
 
@@ -490,6 +534,11 @@ private fun cropAvatarToCache(
     val dstRect = RectF(0f, 0f, outSize.toFloat(), outSize.toFloat())
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     canvas.drawBitmap(source, srcRect, dstRect, paint)
+
+    // Remove previous temp crops to prevent unbounded cache growth
+    context.cacheDir.listFiles { file ->
+      file.name.startsWith("cropped_avatar_") && file.name.endsWith(".jpg")
+    }?.forEach { it.delete() }
 
     val outFile = File(context.cacheDir, "cropped_avatar_${System.currentTimeMillis()}.jpg")
     outFile.outputStream().use { out ->

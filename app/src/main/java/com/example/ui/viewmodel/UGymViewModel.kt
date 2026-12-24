@@ -47,53 +47,98 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+enum class AuthStatus {
+  CHECKING,
+  UNAUTHENTICATED,
+  AUTHENTICATED,
+}
+
+private val emptyUserProfile =
+  UserProfile(
+    id = "",
+    fullName = "",
+    firstName = "",
+    email = "",
+    phone = "",
+    emailVerified = false,
+    avatarRes = null,
+    avatarUrl = null,
+    activeMembershipsCount = 0,
+    totalVisitsCount = 0,
+    totalReceiptsCount = 0,
+  )
+
+private val emptyWorkoutPlan =
+  WorkoutPlan(
+    id = "",
+    planHeader = "",
+    sessionTitle = "",
+    dateLabel = "",
+    durationEstimate = "",
+    exercises = emptyList(),
+  )
+
 data class UGymUiState(
   val language: AppLanguage = AppLanguage.RU,
   val pushEnabled: Boolean = true,
   val isDarkTheme: Boolean = true,
-  val isAuthenticated: Boolean = true,
+  val authStatus: AuthStatus = AuthStatus.CHECKING,
+  val isAuthenticated: Boolean = false,
+  val isGuestMode: Boolean = false,
   val isLoading: Boolean = false,
-  val user: UserProfile = UGymPreviewData.userProfile,
-  val passes: List<MembershipPass> = UGymPreviewData.membershipPasses,
+  val isAuthLoading: Boolean = false,
+  val isRefreshingQr: Boolean = false,
+  val qrError: String? = null,
+  val gymsError: String? = null,
+  val isLoadingCalendar: Boolean = false,
+  val isSavingDiaryWorkout: Boolean = false,
+  val diarySaveSuccessEvent: Long = 0L,
+  val isSyncingWorkoutSet: Boolean = false,
+  val workoutSyncError: Boolean = false,
+  val sessionDetailError: String? = null,
+  val user: UserProfile = emptyUserProfile,
+  val passes: List<MembershipPass> = emptyList(),
   val selectedPassIndex: Int = 0,
-  val pendingRequest: MembershipRequest? = UGymPreviewData.pendingRequest,
-  val upcomingBooking: GroupClassBooking? = UGymPreviewData.upcomingBooking,
+  val pendingRequest: MembershipRequest? = null,
+  val upcomingBooking: GroupClassBooking? = null,
   val clientBookings: List<GroupClassBooking> = emptyList(),
-  val gyms: List<Gym> = UGymPreviewData.gyms,
+  val gyms: List<Gym> = emptyList(),
   val searchQuery: String = "",
-  val activeFilters: Set<GymFilterTag> = setOf(GymFilterTag.NEARBY),
+  val activeFilters: Set<GymFilterTag> = emptySet(),
   val showGymsMap: Boolean = false,
-  val visits: List<VisitRecord> = UGymPreviewData.visits,
-  val receipts: List<ReceiptRecord> = UGymPreviewData.receipts,
-  val notifications: List<AppNotification> = UGymPreviewData.notifications,
-  val workoutPlan: WorkoutPlan = UGymPreviewData.workoutPlan,
-  val activeWorkoutPlan: WorkoutPlan? = UGymPreviewData.workoutPlan,
-  val workoutPlans: List<WorkoutPlan> = UGymPreviewData.workoutPlans,
+  val visits: List<VisitRecord> = emptyList(),
+  val receipts: List<ReceiptRecord> = emptyList(),
+  val notifications: List<AppNotification> = emptyList(),
+  val workoutPlan: WorkoutPlan = emptyWorkoutPlan,
+  val activeWorkoutPlan: WorkoutPlan? = null,
+  val workoutPlans: List<WorkoutPlan> = emptyList(),
   val libraryPlans: List<WorkoutPlan> = emptyList(),
-  val availableExercises: List<com.example.domain.model.WorkoutExercise> = UGymPreviewData.catalogExercises,
-  val workoutCalendar: WorkoutCalendarState = UGymPreviewData.workoutCalendar,
+  val availableExercises: List<com.example.domain.model.WorkoutExercise> = emptyList(),
+  val workoutCalendar: WorkoutCalendarState = WorkoutCalendarState(),
+  val historyCalendar: WorkoutCalendarState? = null,
   val selectedSessionDetail: WorkoutSessionDetail? = null,
   val isLoadingSessionDetail: Boolean = false,
   val exerciseLastResults: Map<Int, String> = emptyMap(),
   val activeWorkoutSessionId: Int? = null,
-  val oneRmHistory: List<OneRmPoint> = UGymPreviewData.oneRmHistory,
+  val oneRmHistory: List<OneRmPoint> = emptyList(),
   // QR Check-in state
-  val qrSecondsLeft: Int = 47,
+  val qrSecondsLeft: Int = 60,
   val qrCycleSeed: Int = 1,
   val qrToken: String? = null,
   val qrExpiresAt: String? = null,
   val lastCheckInMessage: String? = null,
   // Auth / OTP state
-  val otpSecondsLeft: Int = 48,
+  val otpSecondsLeft: Int = 0,
   val authErrorMessage: String? = null,
   val authEmailForOtp: String = "",
   // Live workout & rest timer state
-  val liveElapsedSeconds: Int = 34 * 60 + 18,
+  val liveElapsedSeconds: Int = 0,
   val isLiveWorkoutActive: Boolean = false,
   val restTimerSecondsLeft: Int = 90,
   val restTimerTotalSeconds: Int = 90,
   val isRestTimerRunning: Boolean = false,
-  val expandedExerciseId: String = "ex_bench",
+  val restTimerFinishedEvent: Long = 0L,
+  val expandedExerciseId: String = "",
   val lastWorkoutSummary: String? = null,
   // Unified floating notification / error toast
   val feedback: AppFeedbackMessage? = null,
@@ -136,6 +181,8 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
   private var currentToken: String? = null
   private var currentDeviceToken: String? = null
   private var savedAvatarUri: String? = null
+  private var savedProfileName: String? = null
+  private var savedProfilePhone: String? = null
   private val repository =
     DefaultUGymRepository(
       tokenProvider = { currentToken },
@@ -155,34 +202,81 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
       val dark = prefs.darkThemeFlow.first()
       val savedToken = prefs.authTokenFlow.first()
       savedAvatarUri = prefs.avatarUriFlow.first()
+      savedProfileName = prefs.profileNameFlow.first()
+      savedProfilePhone = prefs.profilePhoneFlow.first()
       currentDeviceToken = prefs.deviceTokenFlow.first()
       currentToken = savedToken
       val hasToken = !savedToken.isNullOrBlank()
-      _uiState.update {
-        it.copy(
-          language = lang,
-          pushEnabled = push,
-          isDarkTheme = dark,
-          user =
-            if (!savedAvatarUri.isNullOrBlank()) {
-              it.user.copy(avatarUrl = savedAvatarUri, avatarRes = null)
-            } else {
-              it.user
-            },
-          isAuthenticated = if (isLiveApiConnected) hasToken else true,
-          activeFilters = if (isLiveApiConnected) emptySet() else it.activeFilters,
-        )
-      }
+
       if (isLiveApiConnected) {
+        _uiState.update {
+          it.copy(
+            language = lang,
+            pushEnabled = push,
+            isDarkTheme = dark,
+            authStatus = if (hasToken) AuthStatus.AUTHENTICATED else AuthStatus.UNAUTHENTICATED,
+            isAuthenticated = hasToken,
+            activeFilters = emptySet(),
+          )
+        }
         refreshPublicGyms()
         if (hasToken) {
           refreshAllClientData()
+        }
+      } else {
+        // Offline / preview mode: load sample dataset only when no backend URL is configured
+        val previewUser =
+          UGymPreviewData.userProfile.let { u ->
+            var next = u
+            if (!savedAvatarUri.isNullOrBlank()) next = next.copy(avatarUrl = savedAvatarUri, avatarRes = null)
+            if (!savedProfileName.isNullOrBlank()) {
+              next = next.copy(fullName = savedProfileName!!, firstName = savedProfileName!!.substringBefore(" "))
+            }
+            if (savedProfilePhone != null) next = next.copy(phone = savedProfilePhone!!)
+            next
+          }
+        _uiState.update {
+          it.copy(
+            language = lang,
+            pushEnabled = push,
+            isDarkTheme = dark,
+            authStatus = AuthStatus.AUTHENTICATED,
+            isAuthenticated = true,
+            user = previewUser,
+            passes = UGymPreviewData.membershipPasses,
+            pendingRequest = UGymPreviewData.pendingRequest,
+            upcomingBooking = UGymPreviewData.upcomingBooking,
+            gyms = UGymPreviewData.gyms,
+            visits = UGymPreviewData.visits,
+            receipts = UGymPreviewData.receipts,
+            notifications = UGymPreviewData.notifications,
+            workoutPlan = UGymPreviewData.workoutPlan,
+            activeWorkoutPlan = UGymPreviewData.workoutPlan,
+            workoutPlans = UGymPreviewData.workoutPlans,
+            availableExercises = UGymPreviewData.catalogExercises,
+            workoutCalendar = UGymPreviewData.workoutCalendar,
+            oneRmHistory = UGymPreviewData.oneRmHistory,
+            expandedExerciseId = UGymPreviewData.workoutPlan.exercises.firstOrNull()?.id.orEmpty(),
+            qrSecondsLeft = 60,
+          )
         }
       }
     }
     startQrCountdownLoop()
     startLiveWorkoutTimerLoop()
     startOtpCountdownLoop()
+  }
+
+  fun enterGuestMode() {
+    _uiState.update { it.copy(isGuestMode = true, authErrorMessage = null) }
+  }
+
+  fun exitGuestMode() {
+    _uiState.update { it.copy(isGuestMode = false) }
+  }
+
+  fun clearAuthError() {
+    _uiState.update { it.copy(authErrorMessage = null) }
   }
 
   private fun startQrCountdownLoop() {
@@ -219,10 +313,17 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
               else -> state.restTimerSecondsLeft - 1
             }
           val nextRestRunning = state.isRestTimerRunning && nextRest > 0
+          val finishedEvent =
+            if (state.isRestTimerRunning && nextRest == 0 && state.restTimerSecondsLeft == 1) {
+              System.nanoTime()
+            } else {
+              state.restTimerFinishedEvent
+            }
           state.copy(
             liveElapsedSeconds = nextElapsed,
             restTimerSecondsLeft = nextRest,
             isRestTimerRunning = nextRestRunning,
+            restTimerFinishedEvent = finishedEvent,
           )
         }
       }
@@ -319,11 +420,17 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
       _uiState.update { state ->
         val resolvedUser =
           (profile ?: state.user).let { u ->
-            if (!savedAvatarUri.isNullOrBlank() && u.avatarUrl.isNullOrBlank()) {
-              u.copy(avatarUrl = savedAvatarUri, avatarRes = null)
-            } else {
-              u
+            var next = u
+            if (!savedAvatarUri.isNullOrBlank() && next.avatarUrl.isNullOrBlank()) {
+              next = next.copy(avatarUrl = savedAvatarUri, avatarRes = null)
             }
+            if (!savedProfileName.isNullOrBlank()) {
+              next = next.copy(fullName = savedProfileName!!, firstName = savedProfileName!!.substringBefore(" "))
+            }
+            if (savedProfilePhone != null) {
+              next = next.copy(phone = savedProfilePhone!!)
+            }
+            next
           }
         val activeFromPlans = clientPlans?.firstOrNull { it.isPrimary }
         state.copy(
@@ -356,13 +463,16 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
   fun refreshPublicGyms(query: String? = null) {
     if (!isLiveApiConnected) return
     viewModelScope.launch {
-      runCatching { repository.getGyms(query = query) }
+      _uiState.update { it.copy(isLoading = true, gymsError = null) }
+      runCatching { repository.getGyms(query = query?.trim()?.takeIf { it.isNotEmpty() }) }
         .onSuccess { remoteGyms ->
-          _uiState.update { it.copy(gyms = remoteGyms) }
+          _uiState.update { it.copy(gyms = remoteGyms, isLoading = false, gymsError = null) }
         }
         .onFailure { err ->
+          val msg = ApiConfig.parseApiError(err).message
+          _uiState.update { it.copy(isLoading = false, gymsError = msg) }
           showFeedback(
-            message = ApiConfig.parseApiError(err).message,
+            message = msg,
             category = FeedbackCategory.ERROR,
             title = "Каталог залов",
           )
@@ -404,32 +514,50 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun refreshClientQr() {
-    if (!isLiveApiConnected || currentToken.isNullOrBlank()) return
+  fun refreshClientQr(showSuccessToast: Boolean = false) {
+    if (!isLiveApiConnected || currentToken.isNullOrBlank()) {
+      if (showSuccessToast) {
+        _uiState.update {
+          it.copy(
+            qrSecondsLeft = 60,
+            qrCycleSeed = it.qrCycleSeed + 1,
+            qrError = null,
+          )
+        }
+        showFeedback("QR-код обновлён", FeedbackCategory.INFO, title = "QR-чекин")
+      }
+      return
+    }
     viewModelScope.launch {
+      _uiState.update { it.copy(isRefreshingQr = true, qrError = null) }
       repository.getClientQr()
         .onSuccess { qr ->
           _uiState.update { state ->
             state.copy(
+              isRefreshingQr = false,
+              qrError = null,
               qrToken = qr.token,
               qrSecondsLeft = qr.ttlSeconds.coerceAtLeast(1),
               qrCycleSeed = qr.slot,
               qrExpiresAt = qr.expiresAt,
             )
           }
+          if (showSuccessToast) {
+            showFeedback("QR-код обновлён", FeedbackCategory.SUCCESS, title = "QR-чекин")
+          }
+        }
+        .onFailure { err ->
+          val msg = err.message ?: "Не удалось обновить QR-код"
+          _uiState.update { it.copy(isRefreshingQr = false, qrError = msg) }
+          if (showSuccessToast) {
+            showFeedback(msg, FeedbackCategory.ERROR, title = "QR-чекин")
+          }
         }
     }
   }
 
   fun refreshQrNow() {
-    _uiState.update { state ->
-      state.copy(
-        qrSecondsLeft = 60,
-        qrCycleSeed = state.qrCycleSeed + 1,
-      )
-    }
-    refreshClientQr()
-    showFeedback("QR-код обновлён", FeedbackCategory.INFO, title = "QR-чекин")
+    refreshClientQr(showSuccessToast = true)
   }
 
   // -------------------------------------------------------------------------
@@ -448,25 +576,31 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch { prefs.setDarkTheme(next) }
   }
 
-  fun updateProfile(fullName: String, phone: String) {
+  fun updateProfile(fullName: String, phone: String, onSuccess: () -> Unit = {}) {
     val cleanName = fullName.trim()
     val cleanPhone = phone.trim()
     if (cleanName.isEmpty()) return
-    _uiState.update { state ->
-      state.copy(
-        user =
-          state.user.copy(
-            fullName = cleanName,
-            firstName = cleanName.substringBefore(" "),
-            phone = cleanPhone.ifEmpty { state.user.phone },
-          ),
-        feedback =
-          AppFeedbackMessage(
-            title = "Профиль обновлён",
-            message = "Изменения сохранены",
-            category = FeedbackCategory.SUCCESS,
-          ),
-      )
+    viewModelScope.launch {
+      savedProfileName = cleanName
+      savedProfilePhone = cleanPhone
+      prefs.setProfileOverride(cleanName, cleanPhone)
+      _uiState.update { state ->
+        state.copy(
+          user =
+            state.user.copy(
+              fullName = cleanName,
+              firstName = cleanName.substringBefore(" "),
+              phone = cleanPhone,
+            ),
+          feedback =
+            AppFeedbackMessage(
+              title = "Профиль обновлён",
+              message = "Изменения сохранены на устройстве",
+              category = FeedbackCategory.SUCCESS,
+            ),
+        )
+      }
+      onSuccess()
     }
   }
 
@@ -763,19 +897,23 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     viewModelScope.launch {
       repository.checkInWithGymQr(qrPayload, latitude, longitude)
         .onSuccess { res ->
-          val gymLabel = res?.let { "Зал #${it.gymId}" } ?: "Titan Fitness · Центр"
+          val matchedGymName =
+            res?.let { r ->
+              _uiState.value.gyms.find { it.id == r.gymId.toString() }?.name ?: "Зал #${r.gymId}"
+            } ?: "Зал"
           val newVisit =
             VisitRecord(
               id = res?.id?.toString() ?: "vis_${System.currentTimeMillis()}",
-              gymName = gymLabel,
+              gymName = matchedGymName,
               timestampLabel = "Сегодня, сейчас",
               methodLabel = "QR зала",
+              gymId = res?.gymId?.toString(),
             )
           _uiState.update { state ->
             state.copy(
               visits = listOf(newVisit) + state.visits,
               user = state.user.copy(totalVisitsCount = state.user.totalVisitsCount + 1),
-              lastCheckInMessage = gymLabel,
+              lastCheckInMessage = matchedGymName,
             )
           }
           if (res != null) {
@@ -1073,26 +1211,33 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
       }
       return
     }
-    _uiState.update { it.copy(isLoadingSessionDetail = true) }
+    _uiState.update { it.copy(isLoadingSessionDetail = true, sessionDetailError = null) }
     viewModelScope.launch {
       repository.getWorkoutSessionDetail(session.id)
         .onSuccess { dto ->
           _uiState.update {
             it.copy(
               isLoadingSessionDetail = false,
+              sessionDetailError = null,
               selectedSessionDetail = dto.toSessionDetail(),
             )
           }
         }
         .onFailure { err ->
-          _uiState.update { it.copy(isLoadingSessionDetail = false) }
-          showFeedback(err.message ?: "Не удалось загрузить детали тренировки", FeedbackCategory.ERROR)
+          _uiState.update {
+            it.copy(
+              isLoadingSessionDetail = false,
+              sessionDetailError = err.message ?: "Не удалось загрузить детали тренировки",
+            )
+          }
         }
     }
   }
 
   fun clearSelectedSessionDetail() {
-    _uiState.update { it.copy(selectedSessionDetail = null, isLoadingSessionDetail = false) }
+    _uiState.update {
+      it.copy(selectedSessionDetail = null, isLoadingSessionDetail = false, sessionDetailError = null)
+    }
   }
 
   fun loadLastResultsForActivePlan() {
@@ -1143,14 +1288,18 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
 
   fun adjustRestTimer(deltaSeconds: Int) {
     _uiState.update { state ->
-      val next = (state.restTimerSecondsLeft + deltaSeconds).coerceIn(15, 600)
+      val next = (state.restTimerSecondsLeft + deltaSeconds).coerceIn(0, 600)
       val nextTotal = maxOf(state.restTimerTotalSeconds, next)
-      state.copy(restTimerSecondsLeft = next, restTimerTotalSeconds = nextTotal)
+      state.copy(
+        restTimerSecondsLeft = next,
+        restTimerTotalSeconds = nextTotal,
+        isRestTimerRunning = state.isRestTimerRunning && next > 0,
+      )
     }
   }
 
   fun resetRestTimer(seconds: Int = 90, autoStart: Boolean = true) {
-    val clamped = seconds.coerceIn(15, 600)
+    val clamped = seconds.coerceIn(5, 600)
     _uiState.update {
       it.copy(
         restTimerSecondsLeft = clamped,
@@ -1365,7 +1514,8 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun saveDiaryTodayWorkout(notes: String? = null) {
+  fun saveDiaryTodayWorkout(notes: String? = null, onSuccess: () -> Unit = {}) {
+    if (_uiState.value.isSavingDiaryWorkout) return
     val activePlan = _uiState.value.activeWorkoutPlan
     if (activePlan == null) {
       showFeedback("Сначала выберите активный план", FeedbackCategory.WARNING, title = "Дневник")
@@ -1380,37 +1530,78 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     val cleanNotes = notes?.trim()?.takeIf { it.isNotEmpty() }
 
     viewModelScope.launch {
+      _uiState.update { it.copy(isSavingDiaryWorkout = true) }
       if (isLiveApiConnected && !currentToken.isNullOrBlank()) {
-        val entries =
-          loggedExercises.mapNotNull { ex ->
-            val exId = ex.backendExerciseId ?: return@mapNotNull null
-            val lastLogged = ex.completedSets.lastOrNull()
-            val setsCount = ex.completedSets.size.coerceAtLeast(ex.todaySets)
-            val repsCount = lastLogged?.reps ?: ex.todayReps.coerceAtLeast(1)
-            val weightGrams = lastLogged?.weightGrams ?: ex.defaultWeightGrams
-            QuickLogEntryDto(
-              exerciseId = exId,
-              sets = setsCount,
-              reps = repsCount,
-              weightGrams = weightGrams,
-            )
+        val hasVaryingSets =
+          loggedExercises.any { ex ->
+            ex.completedSets.size > 1 &&
+              ex.completedSets.map { it.weightGrams to it.reps }.distinct().size > 1
           }
-        if (entries.isEmpty()) {
-          showFeedback("В плане нет упражнений с ID бэкенда", FeedbackCategory.WARNING)
-          return@launch
-        }
-        repository.quickLogWorkoutSession(
-          planId = activePlan.backendPlanId,
-          title = activePlan.planHeader,
-          notes = cleanNotes,
-          entries = entries,
-        ).onSuccess {
+
+        val saveResult: Result<Unit> =
+          if (hasVaryingSets) {
+            // Preserve exact per-set weight/reps via a full WorkoutSession instead of quick-log flattening
+            runCatching {
+              val started =
+                repository.startWorkoutSession(
+                  planId = activePlan.backendPlanId,
+                  title = activePlan.planHeader,
+                ).getOrThrow()
+              for (ex in loggedExercises) {
+                val exId = ex.backendExerciseId ?: continue
+                val setsToSave =
+                  if (ex.completedSets.isNotEmpty()) ex.completedSets
+                  else (1..ex.todaySets.coerceAtLeast(1)).map { num ->
+                    WorkoutSet(num, ex.defaultWeightKg, ex.todayReps.coerceAtLeast(1), ex.defaultWeightGrams)
+                  }
+                for (s in setsToSave) {
+                  repository.logWorkoutSet(
+                    sessionId = started.id,
+                    exerciseId = exId,
+                    weightKg = (s.weightGrams / 1000.0).roundToInt(),
+                    reps = s.reps,
+                  ).getOrThrow()
+                }
+              }
+              repository.completeWorkoutSession(sessionId = started.id, cancel = false, notes = cleanNotes).getOrThrow()
+            }.map { }
+          } else {
+            val entries =
+              loggedExercises.mapNotNull { ex ->
+                val exId = ex.backendExerciseId ?: return@mapNotNull null
+                val lastLogged = ex.completedSets.lastOrNull()
+                val setsCount = ex.completedSets.size.coerceAtLeast(ex.todaySets)
+                val repsCount = lastLogged?.reps ?: ex.todayReps.coerceAtLeast(1)
+                val weightGrams = lastLogged?.weightGrams ?: ex.defaultWeightGrams
+                QuickLogEntryDto(
+                  exerciseId = exId,
+                  sets = setsCount,
+                  reps = repsCount,
+                  weightGrams = weightGrams,
+                )
+              }
+            if (entries.isEmpty()) {
+              _uiState.update { it.copy(isSavingDiaryWorkout = false) }
+              showFeedback("В плане нет упражнений с ID бэкенда", FeedbackCategory.WARNING)
+              return@launch
+            }
+            repository.quickLogWorkoutSession(
+              planId = activePlan.backendPlanId,
+              title = activePlan.planHeader,
+              notes = cleanNotes,
+              entries = entries,
+            ).map { }
+          }
+
+        saveResult.onSuccess {
           val resetPlan = activePlan.copy(
             exercises = activePlan.exercises.map { it.copy(completedSets = emptyList(), todaySets = 0) },
           )
           val updatedCalendar = repository.getWorkoutCalendar().getOrNull()?.toDomain()
           _uiState.update { state ->
             state.copy(
+              isSavingDiaryWorkout = false,
+              diarySaveSuccessEvent = System.nanoTime(),
               workoutPlan = resetPlan,
               activeWorkoutPlan = resetPlan,
               workoutPlans = state.workoutPlans.map { if (it.id == resetPlan.id) resetPlan else it },
@@ -1423,8 +1614,10 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
                 ),
             )
           }
+          onSuccess()
           loadLastResultsForActivePlan()
         }.onFailure { err ->
+          _uiState.update { it.copy(isSavingDiaryWorkout = false) }
           showFeedback(err.message ?: "Не удалось сохранить тренировку", FeedbackCategory.ERROR)
         }
       } else {
@@ -1433,6 +1626,8 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
         )
         _uiState.update { state ->
           state.copy(
+            isSavingDiaryWorkout = false,
+            diarySaveSuccessEvent = System.nanoTime(),
             workoutPlan = resetPlan,
             activeWorkoutPlan = resetPlan,
             workoutCalendar = state.workoutCalendar.copy(
@@ -1446,6 +1641,7 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
               ),
           )
         }
+        onSuccess()
       }
     }
   }
@@ -1477,13 +1673,36 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
   ) {
     if (!isLiveApiConnected || currentToken.isNullOrBlank()) return
     viewModelScope.launch {
+      _uiState.update { it.copy(isLoadingCalendar = true) }
       repository.getWorkoutCalendar(month = month, fromDate = fromDate, toDate = toDate)
         .onSuccess { dto ->
-          _uiState.update { it.copy(workoutCalendar = dto.toDomain()) }
+          val mapped = dto.toDomain()
+          _uiState.update { state ->
+            // Keep current-week summary untouched when filtering custom history ranges
+            val isFilteredHistory = fromDate != null || toDate != null || month != null
+            state.copy(
+              isLoadingCalendar = false,
+              historyCalendar = if (isFilteredHistory) mapped else state.historyCalendar,
+              workoutCalendar = if (isFilteredHistory) state.workoutCalendar else mapped,
+            )
+          }
         }
         .onFailure { err ->
+          _uiState.update { it.copy(isLoadingCalendar = false) }
           showFeedback(err.message ?: "Не удалось загрузить календарь", FeedbackCategory.ERROR)
         }
+    }
+  }
+
+  fun deleteLocalWorkoutPlan(planId: String) {
+    _uiState.update { state ->
+      val remaining = state.workoutPlans.filterNot { it.id == planId }
+      val nextActive = if (state.activeWorkoutPlan?.id == planId) null else state.activeWorkoutPlan
+      state.copy(
+        activeWorkoutPlan = nextActive,
+        workoutPlans = remaining,
+        feedback = AppFeedbackMessage(message = "План удалён", title = "Дневник", category = FeedbackCategory.WARNING),
+      )
     }
   }
 
@@ -1531,6 +1750,10 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     _uiState.update { it.copy(isLiveWorkoutActive = false) }
   }
 
+  fun selectLiveExercise(exerciseId: String) {
+    _uiState.update { it.copy(expandedExerciseId = exerciseId) }
+  }
+
   fun toggleExpandedExercise(exerciseId: String) {
     _uiState.update { state ->
       state.copy(
@@ -1539,9 +1762,12 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun logWorkoutSet(exerciseId: String, weightKg: Int, reps: Int) {
-    if (weightKg <= 0 || reps <= 0) return
+  fun logWorkoutSet(exerciseId: String, weightKg: Int, reps: Int, weightGrams: Int = weightKg * 1000): Boolean {
+    if (reps <= 0) return false
+    val safeGrams = weightGrams.coerceAtLeast(0)
+    val safeKg = (safeGrams / 1000.0).roundToInt()
     val targetExercise = _uiState.value.workoutPlan.exercises.find { it.id == exerciseId }
+    val restSeconds = (targetExercise?.restSeconds ?: 90).coerceIn(5, 600)
     _uiState.update { state ->
       var newBestOneRm = state.oneRmHistory.lastOrNull()?.valueKg ?: 95
       val updatedExercises =
@@ -1552,13 +1778,20 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
             val newSet =
               WorkoutSet(
                 number = ex.completedSets.size + 1,
-                weightKg = weightKg,
+                weightKg = safeKg,
                 reps = reps,
+                weightGrams = safeGrams,
               )
             if (ex.id == "ex_bench" && newSet.estimatedOneRm > newBestOneRm) {
               newBestOneRm = newSet.estimatedOneRm
             }
-            ex.copy(completedSets = ex.completedSets + newSet)
+            ex.copy(
+              completedSets = ex.completedSets + newSet,
+              todaySets = ex.completedSets.size + 1,
+              defaultWeightKg = safeKg,
+              defaultWeightGrams = safeGrams,
+              defaultReps = reps,
+            )
           }
         }
       val updatedOneRmHistory =
@@ -1568,36 +1801,38 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
         } else {
           state.oneRmHistory
         }
+      val updatedPlan = state.workoutPlan.copy(exercises = updatedExercises)
       state.copy(
-        workoutPlan = state.workoutPlan.copy(exercises = updatedExercises),
+        workoutPlan = updatedPlan,
         activeWorkoutPlan =
-          if (state.activeWorkoutPlan?.id == state.workoutPlan.id) {
-            state.workoutPlan.copy(exercises = updatedExercises)
-          } else {
-            state.activeWorkoutPlan
-          },
-        workoutPlans =
-          state.workoutPlans.map {
-            if (it.id == state.workoutPlan.id) state.workoutPlan.copy(exercises = updatedExercises) else it
-          },
+          if (state.activeWorkoutPlan?.id == updatedPlan.id) updatedPlan else state.activeWorkoutPlan,
+        workoutPlans = state.workoutPlans.map { if (it.id == updatedPlan.id) updatedPlan else it },
         oneRmHistory = updatedOneRmHistory,
+        restTimerSecondsLeft = restSeconds,
+        restTimerTotalSeconds = restSeconds,
+        isRestTimerRunning = true,
       )
     }
 
     val sessionId = _uiState.value.activeWorkoutSessionId
     val backendExId = targetExercise?.backendExerciseId
     if (isLiveApiConnected && sessionId != null && backendExId != null) {
+      _uiState.update { it.copy(isSyncingWorkoutSet = true, workoutSyncError = false) }
       viewModelScope.launch {
         repository.logWorkoutSet(
           sessionId = sessionId,
           exerciseId = backendExId,
-          weightKg = weightKg,
+          weightKg = safeKg,
           reps = reps,
-        ).onFailure { err ->
+        ).onSuccess {
+          _uiState.update { it.copy(isSyncingWorkoutSet = false, workoutSyncError = false) }
+        }.onFailure { err ->
+          _uiState.update { it.copy(isSyncingWorkoutSet = false, workoutSyncError = true) }
           showFeedback(err.message ?: "Не удалось сохранить подход", FeedbackCategory.ERROR)
         }
       }
     }
+    return true
   }
 
   fun finishLiveWorkout(cancel: Boolean = false, notes: String? = null): Int {
@@ -1637,20 +1872,34 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
   // -------------------------------------------------------------------------
 
   fun signIn(identity: String, password: String, onSuccess: () -> Unit) {
+    if (_uiState.value.isAuthLoading) return
     viewModelScope.launch {
-      _uiState.update { it.copy(authErrorMessage = null) }
+      _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
       repository.login(identity, password)
         .onSuccess { token ->
           currentToken = token
           prefs.setAuthToken(token)
-          _uiState.update { it.copy(isAuthenticated = true, authErrorMessage = null) }
+          _uiState.update {
+            it.copy(
+              isAuthLoading = false,
+              isAuthenticated = true,
+              isGuestMode = false,
+              authStatus = AuthStatus.AUTHENTICATED,
+              authErrorMessage = null,
+            )
+          }
           if (isLiveApiConnected) {
             refreshAllClientData()
           }
           onSuccess()
         }
         .onFailure { err ->
-          _uiState.update { it.copy(authErrorMessage = err.message ?: "Ошибка входа") }
+          _uiState.update {
+            it.copy(
+              isAuthLoading = false,
+              authErrorMessage = err.message ?: "Ошибка входа",
+            )
+          }
         }
     }
   }
@@ -1659,26 +1908,31 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     fullName: String,
     email: String,
     birthDate: String,
-    password: String = "password123",
+    password: String,
     phone: String? = null,
     onSuccess: () -> Unit,
   ) {
+    if (_uiState.value.isAuthLoading) return
     val cleanEmail = email.trim()
-    val cleanName = fullName.trim().ifEmpty { "Рустам Саидов" }
+    val cleanName = fullName.trim()
     viewModelScope.launch {
-      _uiState.update { it.copy(authErrorMessage = null) }
+      _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
       if (!isLiveApiConnected) {
         currentToken = "preview_session_token"
         prefs.setAuthToken(currentToken)
         _uiState.update {
           it.copy(
+            isAuthLoading = false,
             isAuthenticated = true,
+            isGuestMode = false,
+            authStatus = AuthStatus.AUTHENTICATED,
             authEmailForOtp = cleanEmail,
+            otpSecondsLeft = 60,
             user =
               it.user.copy(
                 fullName = cleanName,
                 firstName = cleanName.substringBefore(" "),
-                email = cleanEmail.ifEmpty { it.user.email },
+                email = cleanEmail,
                 emailVerified = false,
               ),
           )
@@ -1695,17 +1949,19 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
         phone = phone,
         consent = true,
       ).onSuccess { registered ->
-        // Request OTP verification email
         repository.sendOtp(registered.email)
-        // Obtain Sanctum token immediately so authenticated flows work
         repository.login(registered.email, password)
           .onSuccess { token ->
             currentToken = token
             prefs.setAuthToken(token)
           }
+        val loggedIn = !currentToken.isNullOrBlank()
         _uiState.update {
           it.copy(
-            isAuthenticated = !currentToken.isNullOrBlank(),
+            isAuthLoading = false,
+            isAuthenticated = loggedIn,
+            isGuestMode = false,
+            authStatus = if (loggedIn) AuthStatus.AUTHENTICATED else AuthStatus.UNAUTHENTICATED,
             authEmailForOtp = registered.email,
             otpSecondsLeft = 60,
             user =
@@ -1728,21 +1984,30 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
         }
         onSuccess()
       }.onFailure { err ->
-        _uiState.update { it.copy(authErrorMessage = err.message ?: "Ошибка регистрации") }
+        _uiState.update {
+          it.copy(
+            isAuthLoading = false,
+            authErrorMessage = err.message ?: "Ошибка регистрации",
+          )
+        }
       }
     }
   }
 
   fun verifyOtp(code: String, onSuccess: () -> Unit) {
+    if (_uiState.value.isAuthLoading) return
     val targetEmail = _uiState.value.authEmailForOtp.ifBlank { _uiState.value.user.email }
     viewModelScope.launch {
-      _uiState.update { it.copy(authErrorMessage = null) }
+      _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
       repository.verifyOtp(targetEmail, code)
         .onSuccess { verified ->
           if (verified) {
+            val loggedIn = !currentToken.isNullOrBlank() || !isLiveApiConnected
             _uiState.update {
               it.copy(
-                isAuthenticated = !currentToken.isNullOrBlank() || !isLiveApiConnected,
+                isAuthLoading = false,
+                isAuthenticated = loggedIn,
+                authStatus = if (loggedIn) AuthStatus.AUTHENTICATED else AuthStatus.UNAUTHENTICATED,
                 user = it.user.copy(emailVerified = true),
                 feedback =
                   AppFeedbackMessage(
@@ -1755,11 +2020,11 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
             }
             onSuccess()
           } else {
-            _uiState.update { it.copy(authErrorMessage = "Введите 6 цифр кода") }
+            _uiState.update { it.copy(isAuthLoading = false, authErrorMessage = "Введите 6 цифр кода") }
           }
         }
         .onFailure { err ->
-          _uiState.update { it.copy(authErrorMessage = err.message ?: "Неверный код") }
+          _uiState.update { it.copy(isAuthLoading = false, authErrorMessage = err.message ?: "Неверный код") }
         }
     }
   }
@@ -1796,17 +2061,35 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     newPassword: String,
     onSuccess: () -> Unit,
   ) {
+    if (_uiState.value.isAuthLoading) return
     viewModelScope.launch {
-      _uiState.update { it.copy(authErrorMessage = null) }
+      _uiState.update { it.copy(isAuthLoading = true, authErrorMessage = null) }
       repository.resetPassword(email, code, newPassword)
         .onSuccess { msg ->
+          _uiState.update { it.copy(isAuthLoading = false) }
           showFeedback(msg, FeedbackCategory.SUCCESS, title = "Пароль обновлён")
           onSuccess()
         }
         .onFailure { err ->
-          _uiState.update { it.copy(authErrorMessage = err.message ?: "Ошибка сброса пароля") }
+          _uiState.update {
+            it.copy(isAuthLoading = false, authErrorMessage = err.message ?: "Ошибка сброса пароля")
+          }
         }
     }
+  }
+
+  private suspend fun clearLocalSessionData() {
+    val app = getApplication<Application>()
+    withContext(Dispatchers.IO) {
+      File(app.filesDir, "avatars").listFiles()?.forEach { it.delete() }
+    }
+    currentToken = null
+    savedAvatarUri = null
+    savedProfileName = null
+    savedProfilePhone = null
+    prefs.setAuthToken(null)
+    prefs.setAvatarUri(null)
+    prefs.setProfileOverride(null, null)
   }
 
   fun logout() {
@@ -1815,11 +2098,16 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
         currentDeviceToken?.let { repository.unregisterDeviceToken(it) }
         repository.logout()
       }
-      currentToken = null
-      prefs.setAuthToken(null)
-      _uiState.update {
-        it.copy(
+      clearLocalSessionData()
+      _uiState.update { prev ->
+        UGymUiState(
+          language = prev.language,
+          pushEnabled = prev.pushEnabled,
+          isDarkTheme = prev.isDarkTheme,
+          authStatus = AuthStatus.UNAUTHENTICATED,
           isAuthenticated = false,
+          isGuestMode = false,
+          gyms = prev.gyms,
           feedback =
             AppFeedbackMessage(
               title = "Сессия завершена",
@@ -1831,15 +2119,28 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  fun deleteAccount() {
+  fun deleteAccount(onComplete: () -> Unit = {}) {
     viewModelScope.launch {
-      repository.deleteAccount()
-      currentToken = null
-      prefs.setAuthToken(null)
-      _uiState.update {
+      val result = repository.deleteAccount()
+      if (result.isFailure && isLiveApiConnected) {
+        val err = result.exceptionOrNull()
+        showFeedback(
+          message = err?.message ?: "Не удалось удалить аккаунт",
+          category = FeedbackCategory.ERROR,
+          title = "Ошибка удаления",
+        )
+        return@launch
+      }
+      clearLocalSessionData()
+      _uiState.update { prev ->
         UGymUiState(
-          language = it.language,
+          language = prev.language,
+          pushEnabled = prev.pushEnabled,
+          isDarkTheme = prev.isDarkTheme,
+          authStatus = AuthStatus.UNAUTHENTICATED,
           isAuthenticated = false,
+          isGuestMode = false,
+          gyms = prev.gyms,
           feedback =
             AppFeedbackMessage(
               title = "Аккаунт удалён",
@@ -1849,6 +2150,7 @@ class UGymViewModel(application: Application) : AndroidViewModel(application) {
           snackbarMessage = "Аккаунт удалён",
         )
       }
+      onComplete()
     }
   }
 
@@ -1863,12 +2165,12 @@ fun formatNumber(value: Int): String =
 fun formatTimerMmSs(seconds: Int): String {
   val m = seconds / 60
   val s = seconds % 60
-  return "%02d:%02d".format(m, s)
+  return String.format(java.util.Locale.US, "%02d:%02d", m, s)
 }
 
 fun formatTimerHhMmSs(seconds: Int): String {
   val h = seconds / 3600
   val m = (seconds % 3600) / 60
   val s = seconds % 60
-  return "%02d:%02d:%02d".format(h, m, s)
+  return String.format(java.util.Locale.US, "%02d:%02d:%02d", h, m, s)
 }

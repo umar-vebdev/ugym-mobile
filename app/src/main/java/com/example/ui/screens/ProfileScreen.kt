@@ -8,11 +8,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -20,23 +18,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -48,22 +50,22 @@ import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Phone
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Verified
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -74,12 +76,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -87,12 +94,10 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.domain.model.WorkoutCalendarDay
-import java.util.Calendar
 import com.example.ui.components.AsyncOrLocalImage
 import com.example.ui.components.AvatarCropDialog
 import com.example.ui.components.FeedbackCategory
 import com.example.ui.components.LanguageTogglePill
-import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
 import com.example.ui.components.UGymFormActions
 import com.example.ui.components.UGymFormField
@@ -100,38 +105,54 @@ import com.example.ui.components.UGymFormSection
 import com.example.ui.components.UGymFormSheetHeader
 import com.example.ui.components.UGymPopupDialog
 import com.example.ui.components.UGymSecondaryButton
-import com.example.ui.components.WarningBadge
 import com.example.ui.components.initialsFor
+import com.example.ui.i18n.AppLanguage
 import com.example.ui.i18n.UGymStrings
-import com.example.ui.theme.MonoTextStyles
+import com.example.ui.i18n.formatMembershipsLabel
+import com.example.ui.i18n.formatReceiptsLabel
+import com.example.ui.i18n.formatVisitsLabel
+import com.example.ui.i18n.monthShortName
+import com.example.ui.i18n.weekdayShortNames
 import com.example.ui.theme.UGymThemeDefaults
 import com.example.ui.viewmodel.UGymUiState
+import java.util.Calendar
+import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileScreen(
   state: UGymUiState,
   strings: UGymStrings,
   contentPadding: PaddingValues,
+  onRefresh: () -> Unit = {},
   onToggleLanguage: () -> Unit,
   onToggleDarkTheme: () -> Unit = {},
   onTogglePush: (Boolean) -> Unit,
   onOpenVisits: () -> Unit,
-  onUpdateProfile: (fullName: String, phone: String) -> Unit = { _, _ -> },
+  onOpenMemberships: () -> Unit = {},
+  onOpenReceipts: () -> Unit = onOpenVisits,
+  onUpdateProfile: (fullName: String, phone: String, onSuccess: () -> Unit) -> Unit = { _, _, cb -> cb() },
   onUpdatePhoto: (Uri) -> Unit = {},
   onRemovePhoto: () -> Unit = {},
   onLogout: () -> Unit,
   onDeleteAccount: () -> Unit,
 ) {
   val ext = UGymThemeDefaults.extendedColors
+  val focusManager = LocalFocusManager.current
   var showLogoutDialog by remember { mutableStateOf(false) }
   var showDeleteDialog by remember { mutableStateOf(false) }
+  var showRemovePhotoDialog by remember { mutableStateOf(false) }
   var showEditDialog by remember { mutableStateOf(false) }
+  var showAvatarMenu by remember { mutableStateOf(false) }
   var showAvatarPreview by remember { mutableStateOf(false) }
   var pendingCropUri by remember { mutableStateOf<Uri?>(null) }
-  var draftName by remember(state.user.fullName) { mutableStateOf(state.user.fullName) }
-  var draftPhone by remember(state.user.phone) { mutableStateOf(state.user.phone) }
-  val haptic = LocalHapticFeedback.current
+
+  var draftName by remember(showEditDialog) { mutableStateOf(state.user.fullName) }
+  var draftPhone by remember(showEditDialog) { mutableStateOf(state.user.phone) }
+  var phoneError by remember(showEditDialog) { mutableStateOf<String?>(null) }
+  var showDiscardEditDialog by remember { mutableStateOf(false) }
+
+  val hasPhoto = !state.user.avatarUrl.isNullOrBlank() || state.user.avatarRes != null
 
   val photoPickerLauncher =
     rememberLauncherForActivityResult(
@@ -159,6 +180,36 @@ fun ProfileScreen(
     )
   }
 
+  if (showRemovePhotoDialog) {
+    UGymPopupDialog(
+      title = strings.removePhotoConfirmTitle,
+      category = FeedbackCategory.WARNING,
+      confirmText = strings.deletePlanAction,
+      cancelText = strings.cancelButton,
+      iconOverride = Icons.Outlined.DeleteOutline,
+      onConfirm = {
+        showRemovePhotoDialog = false
+        onRemovePhoto()
+      },
+      onDismiss = { showRemovePhotoDialog = false },
+    )
+  }
+
+  if (showDiscardEditDialog) {
+    UGymPopupDialog(
+      title = strings.discardChangesTitle,
+      description = strings.discardChangesDesc,
+      category = FeedbackCategory.WARNING,
+      confirmText = strings.leaveBtn,
+      cancelText = strings.stayBtn,
+      onConfirm = {
+        showDiscardEditDialog = false
+        showEditDialog = false
+      },
+      onDismiss = { showDiscardEditDialog = false },
+    )
+  }
+
   if (showAvatarPreview) {
     var expanded by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { expanded = true }
@@ -183,20 +234,37 @@ fun ProfileScreen(
         modifier =
           Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.84f * alpha))
+            .background(Color.Black.copy(alpha = 0.88f * alpha))
             .clickable(
               interactionSource = remember { MutableInteractionSource() },
               indication = null,
             ) { showAvatarPreview = false },
-        contentAlignment = Alignment.Center,
       ) {
+        IconButton(
+          onClick = { showAvatarPreview = false },
+          modifier =
+            Modifier
+              .align(Alignment.TopEnd)
+              .statusBarsPadding()
+              .padding(12.dp)
+              .size(48.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Filled.Close,
+            contentDescription = strings.closeButton,
+            tint = Color.White,
+          )
+        }
+
         Column(
           modifier =
-            Modifier.graphicsLayer {
-              scaleX = scale
-              scaleY = scale
-              this.alpha = alpha
-            },
+            Modifier
+              .align(Alignment.Center)
+              .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+                this.alpha = alpha
+              },
           horizontalAlignment = Alignment.CenterHorizontally,
           verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -236,8 +304,14 @@ fun ProfileScreen(
 
   if (showEditDialog) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val isEditDirty = draftName != state.user.fullName || draftPhone != state.user.phone
+
+    fun requestCloseEdit() {
+      if (isEditDirty) showDiscardEditDialog = true else showEditDialog = false
+    }
+
     ModalBottomSheet(
-      onDismissRequest = { showEditDialog = false },
+      onDismissRequest = { requestCloseEdit() },
       sheetState = sheetState,
       containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
       shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -253,11 +327,11 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(18.dp),
       ) {
         UGymFormSheetHeader(
-          title = "Редактировать профиль",
-          subtitle = "Обновите аватар и контактные данные",
+          title = strings.editProfileTitle,
+          subtitle = strings.editProfileDesc,
         )
 
-        UGymFormSection(title = "Фото профиля") {
+        UGymFormSection(title = strings.profilePhotoSection) {
           Surface(
             modifier =
               Modifier
@@ -304,22 +378,20 @@ fun ProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
               ) {
                 Text(
-                  text = "Изменить фото",
+                  text = strings.changePhotoBtn,
                   style = MaterialTheme.typography.titleSmall,
                   color = MaterialTheme.colorScheme.onSurface,
                 )
-                Text(
-                  text = "Обрезка и зум после выбора",
-                  style = MaterialTheme.typography.bodySmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
               }
 
-              if (!state.user.avatarUrl.isNullOrBlank() || state.user.avatarRes != null) {
-                IconButton(onClick = onRemovePhoto, modifier = Modifier.size(36.dp)) {
+              if (hasPhoto) {
+                IconButton(
+                  onClick = { showRemovePhotoDialog = true },
+                  modifier = Modifier.size(48.dp),
+                ) {
                   Icon(
                     imageVector = Icons.Outlined.DeleteOutline,
-                    contentDescription = "Удалить фото",
+                    contentDescription = strings.removePhotoBtn,
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(20.dp),
                   )
@@ -329,23 +401,32 @@ fun ProfileScreen(
           }
         }
 
-        UGymFormSection(title = "Личные данные") {
+        UGymFormSection(title = strings.labelFullName) {
           Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             UGymFormField(
               value = draftName,
               onValueChange = { draftName = it },
               label = strings.labelFullName,
-              placeholder = "Введите имя и фамилию",
+              placeholder = strings.placeholderFullName,
               leadingIcon = Icons.Outlined.Person,
+              imeAction = ImeAction.Next,
+              keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
               fieldModifier = Modifier.testTag("edit_profile_name_input"),
             )
             UGymFormField(
               value = draftPhone,
-              onValueChange = { draftPhone = it },
-              label = "Телефон",
-              placeholder = "+992 90 000 00 00",
+              onValueChange = {
+                draftPhone = it
+                phoneError = null
+              },
+              label = strings.phoneFieldLabel,
+              placeholder = strings.phoneFieldHint,
               leadingIcon = Icons.Outlined.Phone,
               keyboardType = KeyboardType.Phone,
+              imeAction = ImeAction.Done,
+              keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+              isError = phoneError != null,
+              supportingText = phoneError,
               fieldModifier = Modifier.testTag("edit_profile_phone_input"),
             )
           }
@@ -355,10 +436,17 @@ fun ProfileScreen(
           cancelText = strings.cancelButton,
           confirmText = strings.saveButton,
           confirmEnabled = draftName.trim().isNotEmpty(),
-          onCancel = { showEditDialog = false },
+          onCancel = { requestCloseEdit() },
           onConfirm = {
-            onUpdateProfile(draftName, draftPhone)
-            showEditDialog = false
+            val trimmedPhone = draftPhone.trim()
+            val digits = trimmedPhone.filter { it.isDigit() }
+            if (trimmedPhone.isNotEmpty() && digits.length < 7) {
+              phoneError = strings.invalidPhoneError
+              return@UGymFormActions
+            }
+            onUpdateProfile(draftName, trimmedPhone) {
+              showEditDialog = false
+            }
           },
         )
       }
@@ -368,9 +456,9 @@ fun ProfileScreen(
   if (showLogoutDialog) {
     UGymPopupDialog(
       title = strings.logoutConfirmTitle,
-      description = "Вы всегда сможете снова войти по email или номеру телефона.",
+      description = strings.confirmLogoutDesc,
       category = FeedbackCategory.INFO,
-      confirmText = "Выйти",
+      confirmText = strings.btnLogout,
       cancelText = strings.cancelButton,
       iconOverride = Icons.AutoMirrored.Filled.Logout,
       onConfirm = {
@@ -386,7 +474,7 @@ fun ProfileScreen(
       title = strings.deleteAccountTitle,
       description = strings.deleteAccountDesc,
       category = FeedbackCategory.ERROR,
-      confirmText = "Удалить",
+      confirmText = strings.deletePlanAction,
       cancelText = strings.cancelButton,
       iconOverride = Icons.Outlined.DeleteOutline,
       onConfirm = {
@@ -397,7 +485,9 @@ fun ProfileScreen(
     )
   }
 
-  Box(
+  PullToRefreshBox(
+    isRefreshing = state.isLoading,
+    onRefresh = onRefresh,
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     contentAlignment = Alignment.TopCenter,
   ) {
@@ -412,98 +502,150 @@ fun ProfileScreen(
         ),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-      // X-style Minimalist Profile Header: Avatar + Outlined Edit Pill + Verified Bio + Inline Stats
-      item {
+      // Profile Header
+      item(key = "profile_header") {
         Column(
           modifier = Modifier.fillMaxWidth(),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Box(
-              modifier =
-                Modifier
-                  .size(80.dp)
-                  .clip(CircleShape)
-                  .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                  .padding(3.dp)
-                  .clip(CircleShape)
-                  .combinedClickable(
-                    onClick = openPhotoPicker,
-                    onLongClick = {
-                      haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                      showAvatarPreview = true
-                    },
-                  )
-                  .testTag("profile_avatar_edit_button"),
-            ) {
-              AsyncOrLocalImage(
-                localRes = state.user.avatarRes,
-                remoteUrl = state.user.avatarUrl,
-                contentDescription = state.user.fullName,
-                fallbackInitials = initialsFor(state.user.fullName),
-                modifier = Modifier.fillMaxSize().clip(CircleShape),
-              )
-            }
-
-            Row(
-              horizontalArrangement = Arrangement.spacedBy(8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Surface(
+            Box {
+              Box(
                 modifier =
                   Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onOpenVisits),
-                shape = CircleShape,
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    .size(84.dp)
+                    .clickable(role = Role.Button) { showAvatarMenu = true }
+                    .testTag("profile_avatar_edit_button"),
               ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                  modifier =
+                    Modifier
+                      .fillMaxSize()
+                      .clip(CircleShape)
+                      .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                      .padding(3.dp)
+                      .clip(CircleShape),
+                ) {
+                  AsyncOrLocalImage(
+                    localRes = state.user.avatarRes,
+                    remoteUrl = state.user.avatarUrl,
+                    contentDescription = state.user.fullName,
+                    fallbackInitials = initialsFor(state.user.fullName),
+                    modifier = Modifier.fillMaxSize().clip(CircleShape),
+                  )
+                }
+                Box(
+                  modifier =
+                    Modifier
+                      .align(Alignment.BottomEnd)
+                      .size(26.dp)
+                      .clip(CircleShape)
+                      .background(MaterialTheme.colorScheme.primary)
+                      .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                  contentAlignment = Alignment.Center,
+                ) {
                   Icon(
-                    imageVector = Icons.Outlined.History,
-                    contentDescription = strings.secVisitHistory,
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
+                    imageVector = Icons.Outlined.PhotoCamera,
+                    contentDescription = strings.changePhotoBtn,
+                    tint = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.size(14.dp),
                   )
                 }
               }
 
-              Surface(
-                modifier =
-                  Modifier
-                    .size(36.dp)
-                    .clip(CircleShape)
-                    .clickable {
-                      draftName = state.user.fullName
-                      draftPhone = state.user.phone
-                      showEditDialog = true
-                    }
-                    .testTag("edit_profile_button"),
-                shape = CircleShape,
-                color = Color.Transparent,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+              DropdownMenu(
+                expanded = showAvatarMenu,
+                onDismissRequest = { showAvatarMenu = false },
               ) {
-                Box(contentAlignment = Alignment.Center) {
-                  Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = "Редактировать",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(18.dp),
+                if (hasPhoto) {
+                  DropdownMenuItem(
+                    text = { Text(strings.viewPhotoBtn) },
+                    leadingIcon = { Icon(Icons.Outlined.Visibility, contentDescription = null) },
+                    onClick = {
+                      showAvatarMenu = false
+                      showAvatarPreview = true
+                    },
                   )
+                }
+                DropdownMenuItem(
+                  text = { Text(strings.changePhotoBtn) },
+                  leadingIcon = { Icon(Icons.Outlined.PhotoCamera, contentDescription = null) },
+                  onClick = {
+                    showAvatarMenu = false
+                    openPhotoPicker()
+                  },
+                )
+                if (hasPhoto) {
+                  DropdownMenuItem(
+                    text = { Text(strings.removePhotoBtn, color = MaterialTheme.colorScheme.error) },
+                    leadingIcon = {
+                      Icon(
+                        Icons.Outlined.DeleteOutline,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                      )
+                    },
+                    onClick = {
+                      showAvatarMenu = false
+                      showRemovePhotoDialog = true
+                    },
+                  )
+                }
+              }
+            }
+
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(2.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              IconButton(
+                onClick = onOpenVisits,
+                modifier = Modifier.size(48.dp),
+              ) {
+                Surface(
+                  modifier = Modifier.size(38.dp),
+                  shape = CircleShape,
+                  color = Color.Transparent,
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                  Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                      imageVector = Icons.Outlined.History,
+                      contentDescription = strings.secVisitHistory,
+                      tint = MaterialTheme.colorScheme.onSurface,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  }
+                }
+              }
+
+              IconButton(
+                onClick = { showEditDialog = true },
+                modifier = Modifier.size(48.dp).testTag("edit_profile_button"),
+              ) {
+                Surface(
+                  modifier = Modifier.size(38.dp),
+                  shape = CircleShape,
+                  color = Color.Transparent,
+                  border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                ) {
+                  Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                      imageVector = Icons.Outlined.Edit,
+                      contentDescription = strings.editProfileAction,
+                      tint = MaterialTheme.colorScheme.onSurface,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  }
                 }
               }
             }
           }
 
-          // X Bio Block: Name + Blue Verified Checkmark + @handle/phone + Inline Stats
           Column(
             modifier = Modifier.padding(horizontal = 4.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -529,19 +671,21 @@ fun ProfileScreen(
               }
             }
 
-            Text(
-              text =
-                listOfNotNull(
-                  state.user.email.takeIf { it.isNotBlank() },
-                  state.user.phone.takeIf { it.isNotBlank() },
-                ).joinToString(" · "),
-              style = MaterialTheme.typography.bodySmall,
-              color = MaterialTheme.colorScheme.onSurfaceVariant,
-              maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
-            )
+            val contactLine =
+              listOfNotNull(
+                state.user.email.takeIf { it.isNotBlank() },
+                state.user.phone.takeIf { it.isNotBlank() },
+              ).joinToString(" · ")
+            if (contactLine.isNotBlank()) {
+              Text(
+                text = contactLine,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
 
-            // X Inline Stats Row ("9 Визитов   2 Абонемента   3 Чека")
             Row(
               modifier = Modifier.padding(top = 4.dp),
               horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -549,41 +693,49 @@ fun ProfileScreen(
             ) {
               XInlineStat(
                 value = state.user.totalVisitsCount.toString(),
-                label = strings.statVisits,
+                label = formatVisitsLabel(state.user.totalVisitsCount, state.language),
                 onClick = onOpenVisits,
               )
               XInlineStat(
                 value = state.user.activeMembershipsCount.toString(),
-                label = strings.statMemberships,
+                label = formatMembershipsLabel(state.user.activeMembershipsCount, state.language),
+                onClick = onOpenMemberships,
               )
               XInlineStat(
                 value = state.user.totalReceiptsCount.toString(),
-                label = strings.statReceipts,
-                onClick = onOpenVisits,
+                label = formatReceiptsLabel(state.user.totalReceiptsCount, state.language),
+                onClick = onOpenReceipts,
               )
             }
           }
         }
       }
 
-      // GitHub-style Workout Intensity & Visits Contribution Graph
-      item {
+      // Contribution Heatmap
+      item(key = "contribution_graph") {
         WorkoutContributionGraphCard(
           days = state.workoutCalendar.days,
           isDark = ext.isDark,
+          strings = strings,
+          language = state.language,
         )
       }
 
-      // Settings Card with Dark Crimson Icon Badges (Figma 21:930)
-      item {
+      // Settings Card (entire rows are clickable / toggleable)
+      item(key = "settings_card") {
         UGymCard(modifier = Modifier.fillMaxWidth()) {
           Column {
             Row(
-              modifier = Modifier.fillMaxWidth().padding(16.dp),
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .clickable(role = Role.Button, onClick = onToggleLanguage)
+                  .padding(horizontal = 16.dp, vertical = 12.dp),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Row(
+                modifier = Modifier.weight(1f).padding(end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
               ) {
@@ -616,7 +768,7 @@ fun ProfileScreen(
                 }
               }
               LanguageTogglePill(
-                currentCode = "RU / TJ",
+                currentCode = state.language.code,
                 onClick = onToggleLanguage,
               )
             }
@@ -624,7 +776,15 @@ fun ProfileScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Row(
-              modifier = Modifier.fillMaxWidth().padding(16.dp),
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .toggleable(
+                    value = state.isDarkTheme,
+                    role = Role.Switch,
+                    onValueChange = { onToggleDarkTheme() },
+                  )
+                  .padding(horizontal = 16.dp, vertical = 14.dp),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -642,9 +802,7 @@ fun ProfileScreen(
                   contentAlignment = Alignment.Center,
                 ) {
                   Icon(
-                    imageVector =
-                      if (state.isDarkTheme) Icons.Outlined.DarkMode
-                      else Icons.Outlined.LightMode,
+                    imageVector = if (state.isDarkTheme) Icons.Outlined.DarkMode else Icons.Outlined.LightMode,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(19.dp),
@@ -665,14 +823,14 @@ fun ProfileScreen(
               }
               Switch(
                 checked = state.isDarkTheme,
-                onCheckedChange = { onToggleDarkTheme() },
+                onCheckedChange = null,
                 colors =
                   SwitchDefaults.colors(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = MaterialTheme.colorScheme.primary,
                     uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
                   ),
                 modifier = Modifier.testTag("theme_toggle_switch"),
               )
@@ -681,7 +839,15 @@ fun ProfileScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 
             Row(
-              modifier = Modifier.fillMaxWidth().padding(16.dp),
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .toggleable(
+                    value = state.pushEnabled,
+                    role = Role.Switch,
+                    onValueChange = onTogglePush,
+                  )
+                  .padding(horizontal = 16.dp, vertical = 14.dp),
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -720,14 +886,14 @@ fun ProfileScreen(
               }
               Switch(
                 checked = state.pushEnabled,
-                onCheckedChange = onTogglePush,
+                onCheckedChange = null,
                 colors =
                   SwitchDefaults.colors(
                     checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
                     checkedTrackColor = MaterialTheme.colorScheme.primary,
                     uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outline,
                   ),
                 modifier = Modifier.testTag("push_notifications_switch"),
               )
@@ -736,24 +902,20 @@ fun ProfileScreen(
         }
       }
 
-      // Account Actions (X Pill Outlined Logout + Text Delete)
-      item {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+      // Account Actions
+      item(key = "account_actions") {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           UGymSecondaryButton(
             text = strings.btnLogout,
             leadingIcon = Icons.AutoMirrored.Filled.Logout,
             onClick = { showLogoutDialog = true },
-            height = 48.dp,
             modifier = Modifier.fillMaxWidth().testTag("logout_button"),
           )
 
           TextButton(
             onClick = { showDeleteDialog = true },
-            modifier = Modifier.fillMaxWidth().height(46.dp).testTag("delete_account_button"),
-            colors =
-              ButtonDefaults.textButtonColors(
-                contentColor = MaterialTheme.colorScheme.error,
-              ),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("delete_account_button"),
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
           ) {
             Icon(
               imageVector = Icons.Outlined.DeleteOutline,
@@ -772,7 +934,6 @@ fun ProfileScreen(
   }
 }
 
-
 @Composable
 private fun XInlineStat(
   value: String,
@@ -782,9 +943,10 @@ private fun XInlineStat(
   Row(
     modifier =
       Modifier
+        .heightIn(min = 40.dp)
         .clip(RoundedCornerShape(6.dp))
-        .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-        .padding(vertical = 2.dp),
+        .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
+        .padding(horizontal = 2.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(4.dp),
   ) {
@@ -810,28 +972,29 @@ private data class HeatmapCell(
   val isFuture: Boolean,
 )
 
-private val SHORT_MONTHS_RU =
-  listOf("Янв", "Фев", "Мар", "Апр", "Май", "Июн", "Июл", "Авг", "Сен", "Окт", "Ноя", "Дек")
-
 @Composable
 private fun WorkoutContributionGraphCard(
   days: List<WorkoutCalendarDay>,
   isDark: Boolean,
+  strings: UGymStrings,
+  language: AppLanguage,
 ) {
   val dayMap = remember(days) { days.associateBy { it.date } }
-  val weeksCount = 26 // 6 months crisp scrollable (fits nicely and scrolls smoothly to latest)
+  val weeksCount = 26
+  val weekdays = remember(language) { weekdayShortNames(language) }
 
   val (weeks, monthHeaders, activeDaysCount) =
-    remember(dayMap) {
+    remember(dayMap, language) {
       val today = Calendar.getInstance()
       val todayYmd =
-        "%04d-%02d-%02d".format(
+        String.format(
+          Locale.US,
+          "%04d-%02d-%02d",
           today.get(Calendar.YEAR),
           today.get(Calendar.MONTH) + 1,
           today.get(Calendar.DAY_OF_MONTH),
         )
 
-      // Align end to Sunday of current week, start to Monday `weeksCount - 1` weeks earlier
       val endCal = Calendar.getInstance()
       val dow = endCal.get(Calendar.DAY_OF_WEEK)
       val daysUntilSunday = if (dow == Calendar.SUNDAY) 0 else (Calendar.SATURDAY - dow + 1)
@@ -850,7 +1013,7 @@ private fun WorkoutContributionGraphCard(
       for (w in 0 until weeksCount) {
         val monthOfWeek = cur.get(Calendar.MONTH)
         if (monthOfWeek != lastMonth) {
-          monthsList += SHORT_MONTHS_RU[monthOfWeek]
+          monthsList += monthShortName(monthOfWeek + 1, language)
           lastMonth = monthOfWeek
         } else {
           monthsList += null
@@ -861,7 +1024,7 @@ private fun WorkoutContributionGraphCard(
           val y = cur.get(Calendar.YEAR)
           val m = cur.get(Calendar.MONTH)
           val dayNum = cur.get(Calendar.DAY_OF_MONTH)
-          val ymd = "%04d-%02d-%02d".format(y, m + 1, dayNum)
+          val ymd = String.format(Locale.US, "%04d-%02d-%02d", y, m + 1, dayNum)
           val isFuture = ymd > todayYmd
           val rec = dayMap[ymd]
           val sets = rec?.totalSets ?: 0
@@ -879,7 +1042,7 @@ private fun WorkoutContributionGraphCard(
           col +=
             HeatmapCell(
               ymd = ymd,
-              displayDate = "$dayNum ${SHORT_MONTHS_RU[m].lowercase()}",
+              displayDate = "$dayNum ${monthShortName(m + 1, language)}",
               intensity = level,
               totalSets = sets,
               visitsCount = visits,
@@ -933,29 +1096,31 @@ private fun WorkoutContributionGraphCard(
       modifier = Modifier.fillMaxWidth().padding(16.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      // Clean balanced header
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(
+          modifier = Modifier.weight(1f).padding(end = 8.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
           Text(
-            text = "Активность",
+            text = strings.activityTitle,
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
           )
           Text(
-            text = "$activeDaysCount активных дн. за 6 мес.",
+            text = "$activeDaysCount ${strings.activitySubtitleSuffix}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
         }
         selectedCell?.let { c ->
           val parts = buildList {
-            if (c.totalSets > 0) add("${c.totalSets} подх.")
-            if (c.visitsCount > 0) add("${c.visitsCount} виз.")
-            if (isEmpty()) add("отдых")
+            if (c.totalSets > 0) add("${c.totalSets} ${strings.setsShort}")
+            if (c.visitsCount > 0) add("${c.visitsCount} ${formatVisitsLabel(c.visitsCount, language)}")
+            if (isEmpty()) add(strings.activityRest)
           }
           Surface(
             shape = CircleShape,
@@ -966,19 +1131,19 @@ private fun WorkoutContributionGraphCard(
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.primary,
               maxLines = 1,
-              modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.widthIn(max = 180.dp).padding(horizontal = 10.dp, vertical = 5.dp),
             )
           }
         }
       }
 
       Row(modifier = Modifier.fillMaxWidth()) {
-        // Fixed left weekday labels (Пн, Ср, Пт)
         Column(
           modifier = Modifier.padding(top = 18.dp, end = 8.dp),
           verticalArrangement = Arrangement.spacedBy(cellGap),
         ) {
-          listOf("Пн", "", "Ср", "", "Пт", "", "").forEach { label ->
+          listOf(weekdays[0], "", weekdays[2], "", weekdays[4], "", "").forEach { label ->
             Box(
               modifier = Modifier.height(cellSize),
               contentAlignment = Alignment.CenterStart,
@@ -986,8 +1151,8 @@ private fun WorkoutContributionGraphCard(
               if (label.isNotEmpty()) {
                 Text(
                   text = label,
-                  fontSize = 10.sp,
-                  lineHeight = 10.sp,
+                  fontSize = 11.sp,
+                  lineHeight = 11.sp,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                   softWrap = false,
                 )
@@ -996,12 +1161,10 @@ private fun WorkoutContributionGraphCard(
           }
         }
 
-        // Scrollable GitHub contribution grid with decoupled month header overlay (uniform column spacing!)
         Column(
           modifier = Modifier.weight(1f).horizontalScroll(hScroll),
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          // Month labels positioned strictly by column index (skip if too close to previous label)
           Box(modifier = Modifier.width(totalGridWidth).height(14.dp)) {
             var lastLabeledWeek = -3
             monthHeaders.forEachIndexed { wIdx, mLabel ->
@@ -1009,8 +1172,8 @@ private fun WorkoutContributionGraphCard(
                 lastLabeledWeek = wIdx
                 Text(
                   text = mLabel,
-                  fontSize = 10.sp,
-                  lineHeight = 12.sp,
+                  fontSize = 11.sp,
+                  lineHeight = 13.sp,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                   maxLines = 1,
                   softWrap = false,
@@ -1025,6 +1188,16 @@ private fun WorkoutContributionGraphCard(
               Column(verticalArrangement = Arrangement.spacedBy(cellGap)) {
                 week.forEach { cell ->
                   val isSelected = selectedCell?.ymd == cell.ymd
+                  val cellDesc = buildString {
+                    append(cell.displayDate)
+                    append(": ")
+                    if (cell.totalSets > 0 || cell.visitsCount > 0) {
+                      if (cell.totalSets > 0) append("${cell.totalSets} ${strings.setsShort} ")
+                      if (cell.visitsCount > 0) append("${cell.visitsCount} ${formatVisitsLabel(cell.visitsCount, language)}")
+                    } else {
+                      append(strings.activityRest)
+                    }
+                  }
                   Box(
                     modifier =
                       Modifier
@@ -1041,6 +1214,10 @@ private fun WorkoutContributionGraphCard(
                             Modifier
                           },
                         )
+                        .semantics {
+                          contentDescription = cellDesc
+                          selected = isSelected
+                        }
                         .clickable(enabled = !cell.isFuture) {
                           selectedCell = if (isSelected) null else cell
                         },
@@ -1052,7 +1229,14 @@ private fun WorkoutContributionGraphCard(
         }
       }
 
-      // Clean right-aligned GitHub Legend Row (zero wrapping / zero collision)
+      if (activeDaysCount == 0) {
+        Text(
+          text = strings.activityNoDataHint,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+
       Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.End,
@@ -1063,7 +1247,7 @@ private fun WorkoutContributionGraphCard(
           horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
           Text(
-            text = "Меньше",
+            text = strings.activityLess,
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -1079,7 +1263,7 @@ private fun WorkoutContributionGraphCard(
             )
           }
           Text(
-            text = "Больше",
+            text = strings.activityMore,
             fontSize = 11.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

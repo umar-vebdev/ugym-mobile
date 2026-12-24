@@ -136,6 +136,7 @@ data class VisitRecord(
   val methodLabel: String,
   val note: String? = null,
   val isCancelled: Boolean = false,
+  val gymId: String? = null,
 )
 
 data class ReceiptRecord(
@@ -145,6 +146,7 @@ data class ReceiptRecord(
   val amountTjs: Int?,
   val subtitle: String,
   val isPendingRequest: Boolean,
+  val gymId: String? = null,
 )
 
 fun formatWeightKg(weightGrams: Int): String {

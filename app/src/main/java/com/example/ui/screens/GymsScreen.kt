@@ -18,14 +18,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
@@ -36,6 +40,7 @@ import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,7 +50,9 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,37 +60,57 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.domain.model.Gym
 import com.example.domain.model.GymFilterTag
 import com.example.ui.components.AsyncOrLocalImage
-import com.example.ui.components.DirectionalTabContent
+import com.example.ui.components.FeedbackCategory
 import com.example.ui.components.PhotoOverlayPill
 import com.example.ui.components.SuccessBadge
 import com.example.ui.components.UGymCard
+import com.example.ui.components.UGymFeedbackBanner
+import com.example.ui.components.UGymPrimaryButton
 import com.example.ui.i18n.UGymStrings
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.theme.UGymThemeDefaults
 import com.example.ui.viewmodel.UGymUiState
+import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 fun GymsScreen(
   state: UGymUiState,
   strings: UGymStrings,
   contentPadding: PaddingValues,
   onQueryChange: (String) -> Unit,
+  onSubmitSearch: (String) -> Unit = {},
+  onRefresh: () -> Unit = {},
   onToggleFilter: (GymFilterTag) -> Unit,
   onClearFilters: () -> Unit,
   onToggleMap: () -> Unit,
   onSelectGym: (String) -> Unit,
 ) {
+  val focusManager = LocalFocusManager.current
   val filtered = state.filteredGyms
 
-  Box(
+  // Debounced server-side search query
+  LaunchedEffect(state.searchQuery) {
+    if (state.searchQuery.isNotBlank()) {
+      delay(350L)
+      onSubmitSearch(state.searchQuery)
+    }
+  }
+
+  PullToRefreshBox(
+    isRefreshing = state.isLoading,
+    onRefresh = onRefresh,
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     contentAlignment = Alignment.TopCenter,
   ) {
@@ -96,10 +123,10 @@ fun GymsScreen(
           top = contentPadding.calculateTopPadding() + 14.dp,
           bottom = contentPadding.calculateBottomPadding() + 28.dp,
         ),
-      verticalArrangement = Arrangement.spacedBy(16.dp),
+      verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-      // Search + Map Toggle Row + Wrapped Filter Chips (Figma 21:176)
-      item {
+      // Search + Map Toggle Row + Wrapped Filter Chips
+      item(key = "header_controls") {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -131,13 +158,21 @@ fun GymsScreen(
                   IconButton(onClick = { onQueryChange("") }) {
                     Icon(
                       imageVector = Icons.Outlined.Close,
-                      contentDescription = strings.clearFilters,
+                      contentDescription = strings.clearSearchQuery,
                       modifier = Modifier.size(18.dp),
                     )
                   }
                 }
               },
               singleLine = true,
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+              keyboardActions =
+                KeyboardActions(
+                  onSearch = {
+                    focusManager.clearFocus()
+                    onSubmitSearch(state.searchQuery)
+                  },
+                ),
               shape = CircleShape,
               textStyle = MaterialTheme.typography.bodyMedium,
               colors =
@@ -153,7 +188,7 @@ fun GymsScreen(
             Surface(
               modifier =
                 Modifier
-                  .height(52.dp)
+                  .height(56.dp)
                   .clip(CircleShape)
                   .clickable(role = Role.Button, onClick = onToggleMap)
                   .testTag("toggle_map_button"),
@@ -181,14 +216,15 @@ fun GymsScreen(
                   text = if (state.showGymsMap) strings.listButton else strings.mapButton,
                   style = MaterialTheme.typography.labelMedium,
                   color = MaterialTheme.colorScheme.onSurface,
+                  maxLines = 1,
                 )
               }
             }
           }
 
           FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             GymFilterChip(
               label = strings.filterNearby,
@@ -216,54 +252,93 @@ fun GymsScreen(
               onClick = { onToggleFilter(GymFilterTag.SAUNA) },
             )
           }
-        }
-      }
 
-      // Map or List
-      item {
-        DirectionalTabContent(
-          selectedIndex = if (state.showGymsMap) 1 else 0,
-          label = "gyms_view_mode",
-        ) { mode ->
-          if (mode == 1) {
-            StylizedClubsMapCard(
-              gyms = filtered.ifEmpty { state.gyms },
-              onSelectGym = onSelectGym,
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = "${strings.foundCountPrefix} ${filtered.size}",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-          } else if (filtered.isEmpty()) {
-            UGymCard(modifier = Modifier.fillMaxWidth()) {
-              Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+            if (state.activeFilters.isNotEmpty() || state.searchQuery.isNotBlank()) {
+              TextButton(
+                onClick = onClearFilters,
+                modifier = Modifier.heightIn(min = 48.dp),
               ) {
-                Icon(
-                  imageVector = Icons.Outlined.Search,
-                  contentDescription = null,
-                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.size(32.dp),
-                )
                 Text(
-                  text = strings.noGymsFound,
-                  style = MaterialTheme.typography.titleMedium,
-                  color = MaterialTheme.colorScheme.onSurface,
-                )
-                TextButton(onClick = onClearFilters) {
-                  Text(text = strings.clearFilters, color = MaterialTheme.colorScheme.primary)
-                }
-              }
-            }
-          } else {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-              filtered.forEach { gym ->
-                GymCatalogCard(
-                  gym = gym,
-                  strings = strings,
-                  onClick = { onSelectGym(gym.id) },
+                  text = if (state.activeFilters.isEmpty()) strings.clearSearchBtn else strings.clearFilters,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.primary,
                 )
               }
             }
           }
+        }
+      }
+
+      if (state.gymsError != null && state.gyms.isEmpty()) {
+        item(key = "error_state") {
+          Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            UGymFeedbackBanner(
+              message = state.gymsError,
+              category = FeedbackCategory.ERROR,
+            )
+            UGymPrimaryButton(
+              text = strings.retryButton,
+              onClick = onRefresh,
+              modifier = Modifier.fillMaxWidth(),
+            )
+          }
+        }
+      } else if (filtered.isEmpty() && !state.isLoading) {
+        item(key = "empty_state") {
+          UGymCard(modifier = Modifier.fillMaxWidth()) {
+            Column(
+              modifier = Modifier.fillMaxWidth().padding(24.dp),
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(32.dp),
+              )
+              Text(
+                text = strings.noGymsFound,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+              )
+              TextButton(
+                onClick = onClearFilters,
+                modifier = Modifier.heightIn(min = 48.dp),
+              ) {
+                Text(
+                  text = if (state.activeFilters.isEmpty()) strings.clearSearchBtn else strings.clearFilters,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
+            }
+          }
+        }
+      } else if (state.showGymsMap) {
+        item(key = "map_card") {
+          StylizedClubsMapCard(
+            gyms = filtered,
+            strings = strings,
+            onSelectGym = onSelectGym,
+          )
+        }
+      } else {
+        items(items = filtered, key = { it.id }) { gym ->
+          GymCatalogCard(
+            gym = gym,
+            strings = strings,
+            onClick = { onSelectGym(gym.id) },
+          )
         }
       }
     }
@@ -279,44 +354,51 @@ private fun GymFilterChip(
   val ext = UGymThemeDefaults.extendedColors
   val bgColor by
     animateColorAsState(
-      targetValue =
-        if (selected) ext.ctaContainer
-        else Color.Transparent,
+      targetValue = if (selected) ext.ctaContainer else Color.Transparent,
       animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
       label = "gym_filter_bg",
     )
   val borderColor by
     animateColorAsState(
-      targetValue =
-        if (selected) ext.ctaContainer
-        else MaterialTheme.colorScheme.outlineVariant,
+      targetValue = if (selected) ext.ctaContainer else MaterialTheme.colorScheme.outlineVariant,
       animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
       label = "gym_filter_border",
     )
   val textColor by
     animateColorAsState(
-      targetValue =
-        if (selected) ext.onCtaContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant,
+      targetValue = if (selected) ext.onCtaContainer else MaterialTheme.colorScheme.onSurfaceVariant,
       animationSpec = tween(durationMillis = 180, easing = FastOutSlowInEasing),
       label = "gym_filter_text",
     )
 
-  Surface(
-    modifier = Modifier.clip(CircleShape).clickable(role = Role.Checkbox, onClick = onClick),
-    shape = CircleShape,
-    color = bgColor,
-    border = BorderStroke(0.75.dp, borderColor),
+  Box(
+    modifier =
+      Modifier
+        .heightIn(min = 48.dp)
+        .clip(CircleShape)
+        .toggleable(
+          value = selected,
+          role = Role.Checkbox,
+          onValueChange = { onClick() },
+        ),
+    contentAlignment = Alignment.Center,
   ) {
-    Box(
-      modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-      contentAlignment = Alignment.Center,
+    Surface(
+      shape = CircleShape,
+      color = bgColor,
+      border = BorderStroke(0.75.dp, borderColor),
     ) {
-      Text(
-        text = label,
-        style = MaterialTheme.typography.labelSmall,
-        color = textColor,
-      )
+      Box(
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = label,
+          style = MaterialTheme.typography.labelSmall,
+          color = textColor,
+          maxLines = 1,
+        )
+      }
     }
   }
 }
@@ -328,6 +410,10 @@ private fun GymCatalogCard(
   strings: UGymStrings,
   onClick: () -> Unit,
 ) {
+  val priceText =
+    if (gym.minPriceTjs > 0) "${strings.fromPricePrefix} ${gym.minPriceTjs} ${strings.currencyTjs}"
+    else strings.priceOnRequest
+
   UGymCard(
     modifier = Modifier.fillMaxWidth().testTag("gym_card_${gym.id}"),
     onClick = onClick,
@@ -337,7 +423,7 @@ private fun GymCatalogCard(
         AsyncOrLocalImage(
           localRes = gym.imageRes,
           remoteUrl = gym.imageUrl,
-          contentDescription = "${gym.name} ${gym.branch}",
+          contentDescription = "",
           modifier = Modifier.fillMaxSize(),
         )
         Box(
@@ -355,19 +441,20 @@ private fun GymCatalogCard(
                 ),
               ),
         )
-        // Top-left distance pill
         PhotoOverlayPill(
-          text = "${gym.distanceKm} км",
+          text = "${gym.distanceKm} ${strings.kmUnit}",
           modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
         )
-        // Top-right rating pill with coral star
         PhotoOverlayPill(
           text = gym.rating.toString(),
           leadingIcon = Icons.Filled.Star,
           iconTint = MaterialTheme.colorScheme.primary,
-          modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+          modifier =
+            Modifier
+              .align(Alignment.TopEnd)
+              .padding(12.dp)
+              .semantics { contentDescription = "${strings.ratingDescPrefix} ${gym.rating}" },
         )
-        // Bottom-left open hours green pill
         SuccessBadge(
           text = gym.openUntil,
           overPhoto = true,
@@ -386,6 +473,8 @@ private fun GymCatalogCard(
             text = titleText,
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
           Text(
             text =
@@ -396,6 +485,8 @@ private fun GymCatalogCard(
               },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
           )
         }
 
@@ -419,6 +510,21 @@ private fun GymCatalogCard(
                 )
               }
             }
+            if (gym.amenities.size > 3) {
+              Box(
+                modifier =
+                  Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .padding(horizontal = 10.dp, vertical = 4.dp),
+              ) {
+                Text(
+                  text = "+${gym.amenities.size - 3}",
+                  style = MonoTextStyles.small,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
           }
         }
 
@@ -429,39 +535,46 @@ private fun GymCatalogCard(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Column(
+            modifier = Modifier.weight(1f).padding(end = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+          ) {
             Text(
               text = strings.membershipPriceLabel,
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-              text = "от ${gym.minPriceTjs} TJS",
+              text = priceText,
               style = MonoTextStyles.medium,
               color = MaterialTheme.colorScheme.primary,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
           }
 
           val ext = UGymThemeDefaults.extendedColors
-          Button(
-            onClick = onClick,
+          // Visual CTA inside already-clickable card to avoid duplicate TalkBack focus
+          Surface(
             shape = CircleShape,
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = ext.ctaContainer,
-                contentColor = ext.onCtaContainer,
-              ),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            color = ext.ctaContainer,
           ) {
-            Text(
-              text = strings.detailsButton,
-              style = MaterialTheme.typography.labelMedium,
-            )
-            Icon(
-              imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-              contentDescription = null,
-              modifier = Modifier.padding(start = 6.dp).size(15.dp),
-            )
+            Row(
+              modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = strings.detailsButton,
+                style = MaterialTheme.typography.labelMedium,
+                color = ext.onCtaContainer,
+              )
+              Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                contentDescription = null,
+                tint = ext.onCtaContainer,
+                modifier = Modifier.padding(start = 6.dp).size(15.dp),
+              )
+            }
           }
         }
       }
@@ -472,6 +585,7 @@ private fun GymCatalogCard(
 @Composable
 private fun StylizedClubsMapCard(
   gyms: List<Gym>,
+  strings: UGymStrings,
   onSelectGym: (String) -> Unit,
 ) {
   val bg = MaterialTheme.colorScheme.surfaceContainerLowest
@@ -482,8 +596,14 @@ private fun StylizedClubsMapCard(
 
   UGymCard(modifier = Modifier.fillMaxWidth()) {
     Column {
+      UGymFeedbackBanner(
+        message = strings.mapApproxBanner,
+        category = FeedbackCategory.INFO,
+        modifier = Modifier.padding(12.dp),
+      )
+
       BoxWithConstraints(
-        modifier = Modifier.fillMaxWidth().height(340.dp).background(bg),
+        modifier = Modifier.fillMaxWidth().height(320.dp).background(bg),
       ) {
         val mapW = maxWidth
         val mapH = maxHeight
@@ -522,35 +642,44 @@ private fun StylizedClubsMapCard(
         }
 
         gyms.forEach { gym ->
-          Surface(
+          val xDp = ((mapW * gym.mapXFraction) - 68.dp).coerceIn(8.dp, (mapW - 150.dp).coerceAtLeast(8.dp))
+          val yDp = ((mapH * gym.mapYFraction) - 24.dp).coerceIn(8.dp, (mapH - 56.dp).coerceAtLeast(8.dp))
+          val pinPrice =
+            if (gym.minPriceTjs > 0) " · ${gym.minPriceTjs} ${strings.currencyTjs}" else ""
+          Box(
             modifier =
               Modifier
-                .offset(
-                  x = (mapW * gym.mapXFraction) - 62.dp,
-                  y = (mapH * gym.mapYFraction) - 24.dp,
-                )
+                .offset(x = xDp, y = yDp)
+                .heightIn(min = 48.dp)
                 .clip(CircleShape)
                 .clickable(role = Role.Button) { onSelectGym(gym.id) },
-            shape = CircleShape,
-            color = primaryColor,
-            shadowElevation = 4.dp,
+            contentAlignment = Alignment.Center,
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            Surface(
+              shape = CircleShape,
+              color = primaryColor,
+              shadowElevation = 4.dp,
             ) {
-              Icon(
-                imageVector = Icons.Filled.LocationOn,
-                contentDescription = null,
-                tint = onPrimaryColor,
-                modifier = Modifier.size(16.dp),
-              )
-              Text(
-                text = "${gym.name} · ${gym.minPriceTjs}",
-                style = MonoTextStyles.small,
-                color = onPrimaryColor,
-              )
+              Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Filled.LocationOn,
+                  contentDescription = null,
+                  tint = onPrimaryColor,
+                  modifier = Modifier.size(16.dp),
+                )
+                Text(
+                  text = "${gym.name}$pinPrice",
+                  style = MonoTextStyles.small,
+                  color = onPrimaryColor,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.widthIn(max = 116.dp),
+                )
+              }
             }
           }
         }
@@ -561,32 +690,43 @@ private fun StylizedClubsMapCard(
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         gyms.forEach { gym ->
+          val titleText =
+            if (gym.branch.isNotBlank()) "${gym.name} · ${gym.branch}" else gym.name
+          val priceText =
+            if (gym.minPriceTjs > 0) "${strings.fromPricePrefix} ${gym.minPriceTjs} ${strings.currencyTjs}"
+            else strings.priceOnRequest
           Row(
             modifier =
               Modifier
                 .fillMaxWidth()
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .clickable { onSelectGym(gym.id) }
+                .clickable(role = Role.Button) { onSelectGym(gym.id) }
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Column {
+            Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
               Text(
-                text = "${gym.name} · ${gym.branch}",
+                text = titleText,
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
               Text(
-                text = "${gym.address} · ${gym.distanceKm} км",
+                text = "${gym.address} · ${gym.distanceKm} ${strings.kmUnit}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
             Text(
-              text = "от ${gym.minPriceTjs} TJS",
+              text = priceText,
               style = MonoTextStyles.medium,
               color = MaterialTheme.colorScheme.primary,
+              maxLines = 1,
             )
           }
         }

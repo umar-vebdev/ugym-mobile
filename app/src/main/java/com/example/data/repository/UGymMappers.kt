@@ -173,9 +173,9 @@ internal fun ClientMembershipDto.toDomain(index: Int): MembershipPass {
 
   val progressFraction =
     when {
-      isVisits -> ((remainingVisits ?: 0).toFloat() / 12f).coerceIn(0.08f, 1f)
+      isVisits -> ((remainingVisits ?: 0).toFloat() / 12f).coerceIn(0f, 1f)
       startMs != null && endMs != null && endMs > startMs -> {
-        ((endMs - nowMs).toFloat() / (endMs - startMs).toFloat()).coerceIn(0.05f, 1f)
+        ((endMs - nowMs).toFloat() / (endMs - startMs).toFloat()).coerceIn(0f, 1f)
       }
       else -> 0.55f
     }
@@ -244,6 +244,7 @@ internal fun MembershipRequestDto.toReceiptRecord(): ReceiptRecord {
     amountTjs = null,
     subtitle = "Тариф #$membershipTypeId · до ${formatIsoDateTime(expiresAt)}",
     isPendingRequest = isPending,
+    gymId = gymId.toString(),
   )
 }
 
@@ -264,6 +265,7 @@ internal fun SaleDto.toReceiptRecord(): ReceiptRecord {
     amountTjs = (totalMinor / 100.0).roundToInt(),
     subtitle = "${formatIsoShortDate(paidAt)} · $methodLabel$statusSuffix",
     isPendingRequest = false,
+    gymId = companyId.toString(),
   )
 }
 
@@ -282,6 +284,7 @@ internal fun ClientVisitDto.toDomain(): VisitRecord {
     methodLabel = methodRu,
     note = cancelReason,
     isCancelled = status.equals("cancelled", ignoreCase = true),
+    gymId = gymId.toString(),
   )
 }
 

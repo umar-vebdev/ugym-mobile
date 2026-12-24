@@ -8,22 +8,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-val SofiaSansCondensed = FontFamily(
-  Font(R.font.sofia_sans_condensed, FontWeight.Normal),
-  Font(R.font.sofia_sans_condensed, FontWeight.Bold),
-)
-
+// Note: Replace manrope.ttf with separate static weights (400/500/600/700) when available.
 val Manrope = FontFamily(
   Font(R.font.manrope, FontWeight.Normal),
   Font(R.font.manrope, FontWeight.Medium),
   Font(R.font.manrope, FontWeight.SemiBold),
   Font(R.font.manrope, FontWeight.Bold),
-)
-
-val SourceCodePro = FontFamily(
-  Font(R.font.source_code_pro, FontWeight.Medium),
-  Font(R.font.source_code_pro, FontWeight.SemiBold),
-  Font(R.font.source_code_pro, FontWeight.Bold),
 )
 
 val UGymTypography =
@@ -45,6 +35,14 @@ val UGymTypography =
         letterSpacing = (-0.4).sp,
         fontFeatureSettings = "tnum",
       ),
+    displaySmall =
+      TextStyle(
+        fontFamily = Manrope,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.3).sp,
+      ),
     headlineLarge =
       TextStyle(
         fontFamily = Manrope,
@@ -62,6 +60,15 @@ val UGymTypography =
         letterSpacing = (-0.2).sp,
         fontFeatureSettings = "tnum",
       ),
+    headlineSmall =
+      TextStyle(
+        fontFamily = Manrope,
+        fontWeight = FontWeight.Bold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.15).sp,
+        fontFeatureSettings = "tnum",
+      ),
     titleLarge =
       TextStyle(
         fontFamily = Manrope,
@@ -77,6 +84,15 @@ val UGymTypography =
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
+        letterSpacing = 0.sp,
+        fontFeatureSettings = "tnum",
+      ),
+    titleSmall =
+      TextStyle(
+        fontFamily = Manrope,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.sp,
         fontFeatureSettings = "tnum",
       ),

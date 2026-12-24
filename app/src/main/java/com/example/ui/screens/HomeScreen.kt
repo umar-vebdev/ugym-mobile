@@ -11,10 +11,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.CallMade
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AccessTime
 import androidx.compose.material.icons.outlined.CardMembership
 import androidx.compose.material.icons.outlined.Explore
@@ -32,17 +33,18 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -51,6 +53,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -68,20 +73,24 @@ import com.example.ui.components.UGymSecondaryButton
 import com.example.ui.components.WarningBadge
 import com.example.ui.components.XThinProgressBar
 import com.example.ui.i18n.UGymStrings
+import com.example.ui.i18n.formatExercisesCount
+import com.example.ui.i18n.formatGymsNearby
+import com.example.ui.i18n.formatTodayDate
+import com.example.ui.i18n.formatVisitsShortPill
 import com.example.ui.theme.MonoTextStyles
 import com.example.ui.theme.UGymThemeDefaults
 import com.example.ui.viewmodel.UGymUiState
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.absoluteValue
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
   state: UGymUiState,
   strings: UGymStrings,
   contentPadding: PaddingValues,
-  onToggleDarkTheme: () -> Unit,
-  onMarkNotificationsRead: () -> Unit,
-  onSwitchPass: () -> Unit,
+  onRefresh: () -> Unit = {},
   onSelectPass: (Int) -> Unit = {},
   onOpenScanner: () -> Unit,
   onOpenMyQr: () -> Unit,
@@ -89,12 +98,17 @@ fun HomeScreen(
   onOpenReceipts: () -> Unit,
   onOpenVisits: () -> Unit = {},
   onOpenDiary: () -> Unit = {},
-  onOpenProfile: () -> Unit = {},
   onOpenGyms: () -> Unit = {},
 ) {
   val ext = UGymThemeDefaults.extendedColors
+  val todayLabel = remember(state.language) { formatTodayDate(state.language) }
+  val visitsPillText = remember(state.user.totalVisitsCount, state.language) {
+    formatVisitsShortPill(state.user.totalVisitsCount, state.language)
+  }
 
-  Box(
+  PullToRefreshBox(
+    isRefreshing = state.isLoading,
+    onRefresh = onRefresh,
     modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     contentAlignment = Alignment.TopCenter,
   ) {
@@ -107,7 +121,7 @@ fun HomeScreen(
         ),
       verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-      // Greeting + Monthly Visits Streak Pill (Figma 21:2)
+      // Greeting + Monthly Visits Streak Pill
       item {
         Row(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
@@ -119,12 +133,16 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(2.dp),
           ) {
             Text(
-              text = strings.todayDate,
+              text = todayLabel,
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-              text = "${strings.greetingPrefix} ${state.user.firstName}",
+              text = if (state.user.firstName.isNotBlank()) {
+                "${strings.greetingPrefix} ${state.user.firstName}"
+              } else {
+                strings.authWelcome
+              },
               style = MaterialTheme.typography.headlineMedium,
               color = MaterialTheme.colorScheme.onSurface,
               maxLines = 1,
@@ -132,38 +150,45 @@ fun HomeScreen(
             )
           }
 
-          Surface(
+          Box(
             modifier =
               Modifier
+                .heightIn(min = 48.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onOpenVisits)
+                .clickable(role = Role.Button, onClick = onOpenVisits)
+                .semantics { contentDescription = "$visitsPillText · ${strings.historyButton}" }
                 .testTag("home_visits_pill"),
-            shape = CircleShape,
-            color = Color.Transparent,
-            border = BorderStroke(1.dp, ext.accentSoftBorder),
+            contentAlignment = Alignment.Center,
           ) {
-            Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-              verticalAlignment = Alignment.CenterVertically,
-              horizontalArrangement = Arrangement.spacedBy(5.dp),
+            Surface(
+              shape = CircleShape,
+              color = Color.Transparent,
+              border = BorderStroke(1.dp, ext.accentSoftBorder),
             ) {
-              Icon(
-                imageVector = Icons.Outlined.LocalFireDepartment,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(15.dp),
-              )
-              Text(
-                text = "${state.user.totalVisitsCount} ${strings.visitsMonthPillSuffix}",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary,
-              )
+              Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+              ) {
+                Icon(
+                  imageVector = Icons.Outlined.LocalFireDepartment,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.primary,
+                  modifier = Modifier.size(15.dp),
+                )
+                Text(
+                  text = visitsPillText,
+                  style = MaterialTheme.typography.labelSmall,
+                  color = MaterialTheme.colorScheme.primary,
+                  maxLines = 1,
+                )
+              }
             }
           }
         }
       }
 
-      // Active Membership Passes + Segmented Pill Switcher (Titan | Олимп)
+      // Active Membership Passes + Synchronized Pill Switcher
       item {
         val passes = state.passes
         val coroutineScope = rememberCoroutineScope()
@@ -173,9 +198,23 @@ fun HomeScreen(
             pageCount = { passes.size },
           )
 
-        LaunchedEffect(pagerState.settledPage) {
-          if (passes.isNotEmpty()) {
-            onSelectPass(pagerState.settledPage)
+        // Sync pager swipes -> ViewModel
+        LaunchedEffect(pagerState, passes.size) {
+          if (passes.isEmpty()) return@LaunchedEffect
+          snapshotFlow { pagerState.settledPage }
+            .distinctUntilChanged()
+            .collect { page ->
+              if (page in passes.indices) {
+                onSelectPass(page)
+              }
+            }
+        }
+
+        // Sync external ViewModel selection (e.g. from QrCheckInScreen) -> pager
+        LaunchedEffect(state.selectedPassIndex, passes.size) {
+          val target = state.selectedPassIndex.coerceIn(0, (passes.size - 1).coerceAtLeast(0))
+          if (passes.isNotEmpty() && pagerState.currentPage != target && !pagerState.isScrollInProgress) {
+            pagerState.animateScrollToPage(target)
           }
         }
 
@@ -191,8 +230,9 @@ fun HomeScreen(
               text = strings.myMembershipTitle,
               style = MaterialTheme.typography.titleMedium,
               color = MaterialTheme.colorScheme.onSurface,
+              modifier = Modifier.padding(end = 10.dp),
             )
-            if (passes.size > 1) {
+            if (passes.size == 2) {
               val livePagerPosition = pagerState.currentPage + pagerState.currentPageOffsetFraction
               SlidingPillSwitcher(
                 items = passes.map { it.shortLabel },
@@ -215,6 +255,23 @@ fun HomeScreen(
                 },
               )
             }
+          }
+
+          if (passes.size > 2) {
+            val livePagerPosition = pagerState.currentPage + pagerState.currentPageOffsetFraction
+            SlidingPillSwitcher(
+              items = passes.map { it.shortLabel },
+              selectedIndex = activeIndex,
+              pagerPosition = livePagerPosition,
+              compact = true,
+              modifier = Modifier.padding(horizontal = 16.dp).testTag("switch_pass_button"),
+              onSelect = { idx ->
+                onSelectPass(idx)
+                coroutineScope.launch {
+                  pagerState.animateScrollToPage(idx)
+                }
+              },
+            )
           }
 
           if (passes.isNotEmpty()) {
@@ -275,18 +332,18 @@ fun HomeScreen(
                   )
                 }
                 Text(
-                  text = "Нет активных абонементов",
+                  text = strings.noActivePassesTitle,
                   style = MaterialTheme.typography.titleMedium,
                   color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                  text = "Выберите зал в каталоге и оформите заявку — оплата на кассе зала",
+                  text = strings.noActivePassesDesc,
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                   textAlign = TextAlign.Center,
                 )
                 UGymPrimaryButton(
-                  text = "Открыть каталог залов",
+                  text = strings.openGymsCatalogBtn,
                   onClick = onOpenGyms,
                   leadingIcon = Icons.Outlined.Explore,
                   modifier = Modifier.fillMaxWidth(),
@@ -297,31 +354,36 @@ fun HomeScreen(
         }
       }
 
-      // Quick Action Shortcuts Row (Силовая база | Найти зал) — Figma 21:2
+      // Quick Action Shortcuts Row
       item {
-        val activePlan = state.activeWorkoutPlan ?: state.workoutPlan
+        val activePlan = state.activeWorkoutPlan
         Row(
           modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
           horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           HomeQuickActionCard(
             icon = Icons.Outlined.PlayArrow,
-            title = activePlan.planHeader,
-            subtitle = "Сегодня · ${activePlan.exercises.size} упр.",
+            title = activePlan?.planHeader ?: strings.chooseProgramTitle,
+            subtitle =
+              if (activePlan != null) {
+                "${strings.todayExercisesPrefix} · ${formatExercisesCount(activePlan.exercises.size, state.language)}"
+              } else {
+                strings.chooseProgramSub
+              },
             onClick = onOpenDiary,
             modifier = Modifier.weight(1f).testTag("home_quick_workout_card"),
           )
           HomeQuickActionCard(
             icon = Icons.Outlined.Explore,
             title = strings.findGymTitle,
-            subtitle = "${state.gyms.size} ${strings.gymsNearbySuffix}",
+            subtitle = formatGymsNearby(state.gyms.size, state.language),
             onClick = onOpenGyms,
             modifier = Modifier.weight(1f).testTag("home_quick_gyms_card"),
           )
         }
       }
 
-      // Upcoming Group Class Booking (Figma 21:2)
+      // Upcoming Group Class Booking
       state.upcomingBooking?.let { booking ->
         item {
           Column(
@@ -338,17 +400,22 @@ fun HomeScreen(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
               )
-              Text(
-                text = strings.scheduleLink,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+              Box(
                 modifier =
                   Modifier
+                    .heightIn(min = 48.dp)
                     .testTag("home_schedule_link")
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable { onOpenSchedule(booking.gymId) }
-                    .padding(horizontal = 6.dp, vertical = 6.dp),
-              )
+                    .clickable(role = Role.Button) { onOpenSchedule(booking.gymId) }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = strings.scheduleLink,
+                  style = MaterialTheme.typography.labelMedium,
+                  color = MaterialTheme.colorScheme.primary,
+                )
+              }
             }
 
             UGymCard(
@@ -358,12 +425,13 @@ fun HomeScreen(
               Row(
                 modifier = Modifier.fillMaxWidth().padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
               ) {
                 AsyncOrLocalImage(
                   localRes = booking.trainerAvatarRes,
                   remoteUrl = booking.trainerAvatarUrl,
                   contentDescription = booking.trainerName,
+                  fallbackInitials = booking.trainerName.take(1).uppercase(),
                   modifier =
                     Modifier
                       .size(56.dp)
@@ -405,13 +473,18 @@ fun HomeScreen(
                     overflow = TextOverflow.Ellipsis,
                   )
                 }
+                Icon(
+                  imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                  contentDescription = null,
+                  tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
               }
             }
           }
         }
       }
 
-      // Pending Membership Request Card (Figma 21:2)
+      // Pending Membership Request Card
       state.pendingRequest?.let { request ->
         item {
           Column(
@@ -480,11 +553,20 @@ fun HomeScreen(
                       overflow = TextOverflow.Ellipsis,
                     )
                   }
-                  Text(
-                    text = "${request.priceTjs} TJS",
-                    style = MonoTextStyles.medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                  )
+                  Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (request.priceTjs > 0) {
+                      Text(
+                        text = "${request.priceTjs} ${strings.currencyTjs}",
+                        style = MonoTextStyles.medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                      )
+                    }
+                    Icon(
+                      imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                      contentDescription = null,
+                      tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                  }
                 }
               }
             }
@@ -565,16 +647,15 @@ private fun HeroMembershipPassCard(
   onOpenMyQr: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
-  val accent = MaterialTheme.colorScheme.primary
   val ext = UGymThemeDefaults.extendedColors
   UGymCard(modifier = modifier.fillMaxWidth()) {
     Column {
-      // Hero Photo fading into accent color at the bottom
-      Box(modifier = Modifier.fillMaxWidth().height(128.dp)) {
+      // Hero Photo fading into a high-contrast dark scrim so white text passes WCAG AA (>10:1) in both themes
+      Box(modifier = Modifier.fillMaxWidth().height(132.dp)) {
         AsyncOrLocalImage(
           localRes = pass.imageRes,
           remoteUrl = pass.imageUrl,
-          contentDescription = "${pass.gymName} ${pass.branch}",
+          contentDescription = "",
           modifier = Modifier.fillMaxSize(),
         )
         Box(
@@ -585,9 +666,9 @@ private fun HeroMembershipPassCard(
                 Brush.verticalGradient(
                   colors =
                     listOf(
-                      Color.Transparent,
-                      accent.copy(alpha = 0.35f),
-                      accent,
+                      Color.Black.copy(alpha = 0.22f),
+                      Color(0x990A101D),
+                      Color(0xE60A101D),
                     ),
                 ),
               ),
@@ -624,11 +705,11 @@ private fun HeroMembershipPassCard(
           modifier =
             Modifier
               .align(Alignment.BottomStart)
-              .padding(horizontal = 16.dp, vertical = 10.dp),
+              .padding(horizontal = 16.dp, vertical = 12.dp),
         )
       }
 
-      // Pass Stats, Progress Bar & Coral/Dark QR Action Buttons
+      // Pass Stats, Progress Bar & QR Action Buttons
       Column(
         modifier = Modifier.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -674,9 +755,8 @@ private fun HeroMembershipPassCard(
           }
         }
 
-        // Precision thin progress bar (Whoop/Strava × X)
         XThinProgressBar(
-          progress = pass.progressFraction.coerceIn(0.06f, 1f),
+          progress = pass.progressFraction.coerceIn(0f, 1f),
           fillColor = MaterialTheme.colorScheme.primary,
         )
 

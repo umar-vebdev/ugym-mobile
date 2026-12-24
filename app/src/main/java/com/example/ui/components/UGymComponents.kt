@@ -64,7 +64,22 @@ import androidx.compose.material.icons.outlined.FitnessCenter
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.QrCodeScanner
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.outlined.NotificationsNone
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.text.input.ImeAction
+import com.example.ui.i18n.LocalUGymStrings
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -209,12 +224,18 @@ fun UGymNotificationsSheet(
   notifications: List<AppNotification>,
   onDismiss: () -> Unit,
 ) {
+  val strings = LocalUGymStrings.current
   ModalBottomSheet(
     onDismissRequest = onDismiss,
     containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
   ) {
     Column(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .navigationBarsPadding()
+          .padding(horizontal = 20.dp)
+          .padding(bottom = 20.dp),
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
       Text(
@@ -223,15 +244,31 @@ fun UGymNotificationsSheet(
         color = MaterialTheme.colorScheme.onSurface,
       )
       if (notifications.isEmpty()) {
-        Text(
-          text = "Пока нет уведомлений",
-          style = MaterialTheme.typography.bodyMedium,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-          modifier = Modifier.padding(vertical = 18.dp),
-        )
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Outlined.NotificationsNone,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(36.dp),
+          )
+          Text(
+            text = strings.notificationsEmpty,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+          )
+        }
       } else {
-        Column(modifier = Modifier.fillMaxWidth()) {
-          notifications.forEachIndexed { idx, notification ->
+        LazyColumn(
+          modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp),
+        ) {
+          itemsIndexed(
+            items = notifications,
+            key = { idx, item -> "${item.id}_$idx" },
+          ) { idx, notification ->
             Column(
               modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
               verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -241,12 +278,30 @@ fun UGymNotificationsSheet(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
               ) {
-                Text(
-                  text = notification.title,
-                  style = MaterialTheme.typography.titleMedium,
-                  color = MaterialTheme.colorScheme.onSurface,
+                Row(
                   modifier = Modifier.weight(1f).padding(end = 8.dp),
-                )
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  if (notification.isUnread) {
+                    Box(
+                      modifier =
+                        Modifier
+                          .size(7.dp)
+                          .clip(CircleShape)
+                          .background(MaterialTheme.colorScheme.primary),
+                    )
+                  }
+                  Text(
+                    text = notification.title,
+                    style =
+                      if (notification.isUnread) MaterialTheme.typography.titleMedium
+                      else MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                }
                 Text(
                   text = notification.timeLabel,
                   style = MonoTextStyles.small,
@@ -349,13 +404,13 @@ fun SuccessBadge(
   overPhoto: Boolean = false,
 ) {
   val ext = UGymThemeDefaults.extendedColors
-  val accent = ext.success
-  val bg = if (overPhoto) ext.photoOverlayBg else Color.Transparent
-  val border = if (overPhoto) accent.copy(alpha = 0.45f) else ext.successBorder
+  val bg = if (overPhoto) ext.photoOverlayBg else ext.successContainer
+  val fg = if (overPhoto) ext.success else ext.onSuccessContainer
+  val border = if (overPhoto) ext.success.copy(alpha = 0.45f) else ext.successBorder
   StatusPill(
     text = text,
     containerColor = bg,
-    contentColor = accent,
+    contentColor = fg,
     borderColor = border,
     dotColor = null,
     modifier = modifier,
@@ -372,8 +427,8 @@ fun WarningBadge(
   val ext = UGymThemeDefaults.extendedColors
   StatusPill(
     text = text,
-    containerColor = Color.Transparent,
-    contentColor = ext.warning,
+    containerColor = ext.warningContainer,
+    contentColor = ext.onWarningContainer,
     borderColor = ext.warningBorder,
     dotColor = null,
     modifier = modifier,
@@ -390,7 +445,7 @@ fun AccentBadge(
   val ext = UGymThemeDefaults.extendedColors
   StatusPill(
     text = text,
-    containerColor = Color.Transparent,
+    containerColor = ext.accentSoftBg,
     contentColor = MaterialTheme.colorScheme.primary,
     borderColor = ext.accentSoftBorder,
     dotColor = null,
@@ -409,11 +464,12 @@ fun PhotoOverlayPill(
   borderColor: Color = Color(0x2EFFFFFF),
   mono: Boolean = true,
 ) {
+  val ext = UGymThemeDefaults.extendedColors
   Row(
     modifier =
       modifier
         .clip(CircleShape)
-        .background(Color(0xC2121315))
+        .background(ext.photoOverlayBg)
         .border(0.75.dp, borderColor, CircleShape)
         .padding(horizontal = 10.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -449,7 +505,7 @@ fun UGymCircleIconButton(
   Box(modifier = modifier) {
     IconButton(
       onClick = onClick,
-      modifier = Modifier.size(40.dp),
+      modifier = Modifier.size(48.dp),
     ) {
       Box(
         modifier =
@@ -468,20 +524,23 @@ fun UGymCircleIconButton(
       }
     }
     if (badgeCount > 0) {
+      val badgeText = if (badgeCount > 99) "99+" else badgeCount.toString()
       Box(
         modifier =
           Modifier
             .align(Alignment.TopEnd)
-            .offset(x = 2.dp, y = (-2).dp)
-            .size(18.dp)
+            .offset(x = (-2).dp, y = 2.dp)
+            .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
             .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.primary),
+            .background(MaterialTheme.colorScheme.primary)
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
       ) {
         Text(
-          text = badgeCount.toString(),
-          style = MonoTextStyles.small,
+          text = badgeText,
+          style = MonoTextStyles.small.copy(fontSize = 11.sp, lineHeight = 13.sp),
           color = MaterialTheme.colorScheme.onPrimary,
+          maxLines = 1,
         )
       }
     }
@@ -499,20 +558,30 @@ fun LanguageTogglePill(
     modifier =
       modifier
         .testTag("language_toggle_button")
+        .heightIn(min = 48.dp)
         .clip(CircleShape)
-        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-        .clickable(role = Role.Button, onClick = onClick)
-        .padding(
-          horizontal = if (compact) 11.dp else 13.dp,
-          vertical = 8.dp,
-        ),
+        .clickable(role = Role.Button, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
-    Text(
-      text = currentCode,
-      style = if (compact) MonoTextStyles.small else MaterialTheme.typography.labelSmall,
-      color = MaterialTheme.colorScheme.onSurface,
-    )
+    Box(
+      modifier =
+        Modifier
+          .clip(CircleShape)
+          .background(MaterialTheme.colorScheme.surfaceContainerLow)
+          .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+          .padding(
+            horizontal = if (compact) 11.dp else 13.dp,
+            vertical = 7.dp,
+          ),
+      contentAlignment = Alignment.Center,
+    ) {
+      Text(
+        text = currentCode,
+        style = if (compact) MonoTextStyles.small else MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurface,
+        maxLines = 1,
+      )
+    }
   }
 }
 
@@ -526,36 +595,41 @@ fun HeaderActionPill(
   accentOutlined: Boolean = false,
 ) {
   val ext = UGymThemeDefaults.extendedColors
-  Surface(
+  Box(
     modifier =
       modifier
+        .heightIn(min = 48.dp)
         .clip(CircleShape)
         .clickable(role = Role.Button, onClick = onClick),
-    shape = CircleShape,
-    color = if (accentOutlined) Color(0x40000000) else MaterialTheme.colorScheme.surfaceContainerLow,
-    border =
-      BorderStroke(
-        1.dp,
-        if (accentOutlined) ext.accentSoftBorder else MaterialTheme.colorScheme.outlineVariant,
-      ),
+    contentAlignment = Alignment.Center,
   ) {
-    Row(
-      modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(5.dp),
+    Surface(
+      shape = CircleShape,
+      color = if (accentOutlined) ext.accentSoftBg else MaterialTheme.colorScheme.surfaceContainerLow,
+      border =
+        BorderStroke(
+          1.dp,
+          if (accentOutlined) ext.accentSoftBorder else MaterialTheme.colorScheme.outlineVariant,
+        ),
     ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = iconTint,
-        modifier = Modifier.size(16.dp),
-      )
-      Text(
-        text = text,
-        style = MaterialTheme.typography.labelMedium,
-        color = if (accentOutlined) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-      )
+      Row(
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          tint = iconTint,
+          modifier = Modifier.size(16.dp),
+        )
+        Text(
+          text = text,
+          style = MaterialTheme.typography.labelMedium,
+          color = if (accentOutlined) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+          maxLines = 1,
+        )
+      }
     }
   }
 }
@@ -614,13 +688,16 @@ fun SlidingPillSwitcher(
       label = "sliding_pill_w",
     )
 
-  val pillHeight = if (compact) 28.dp else 36.dp
+  val pillHeight = if (compact) 32.dp else 40.dp
   val horizontalPad = if (compact) 12.dp else 16.dp
   val ext = UGymThemeDefaults.extendedColors
+  val scrollModifier =
+    if (items.size > 2) Modifier.horizontalScroll(rememberScrollState()) else Modifier
 
   Box(
     modifier =
       modifier
+        .then(scrollModifier)
         .clip(CircleShape)
         .background(MaterialTheme.colorScheme.surfaceContainerLowest)
         .border(0.75.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
@@ -664,7 +741,7 @@ fun SlidingPillSwitcher(
         Box(
           modifier =
             Modifier
-              .height(pillHeight)
+              .heightIn(min = pillHeight)
               .onGloballyPositioned { coords ->
                 val x = coords.positionInParent().x
                 val w = coords.size.width.toFloat()
@@ -677,7 +754,7 @@ fun SlidingPillSwitcher(
               .semantics { selected = active }
               .clickable(
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null,
+                indication = ripple(),
                 role = Role.Tab,
               ) { onSelect(idx) }
               .padding(horizontal = horizontalPad),
@@ -688,6 +765,7 @@ fun SlidingPillSwitcher(
             style = if (compact) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
             color = textColor,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
       }
@@ -704,7 +782,7 @@ fun SegmentedTabBar(
   useBorderedTrack: Boolean = true,
 ) {
   val safeIndex = selectedIndex.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
-  val tabHeight = 42.dp
+  val tabHeight = 48.dp
 
   Column(modifier = modifier.fillMaxWidth()) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
@@ -744,7 +822,7 @@ fun SegmentedTabBar(
                 .semantics { selected = active }
                 .clickable(
                   interactionSource = remember { MutableInteractionSource() },
-                  indication = null,
+                  indication = ripple(),
                   role = Role.Tab,
                 ) { onSelect(index) }
                 .padding(horizontal = 6.dp),
@@ -834,7 +912,12 @@ fun AsyncOrLocalImage(
       )
     !fallbackInitials.isNullOrBlank() ->
       Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
+        modifier =
+          modifier
+            .background(MaterialTheme.colorScheme.primaryContainer)
+            .semantics {
+              if (contentDescription.isNotBlank()) this.contentDescription = contentDescription
+            },
         contentAlignment = Alignment.Center,
       ) {
         Text(
@@ -845,7 +928,12 @@ fun AsyncOrLocalImage(
       }
     else ->
       Box(
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        modifier =
+          modifier
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .semantics {
+              if (contentDescription.isNotBlank()) this.contentDescription = contentDescription
+            },
       )
   }
 }
@@ -891,8 +979,8 @@ fun UGymBottomBar(
     Surface(
       modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
       shape = CircleShape,
-      color = if (ext.isDark) Color(0xF20D0F12) else Color(0xF7FFFFFF),
-      border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+      color = ext.bottomBarBg,
+      border = BorderStroke(0.75.dp, ext.bottomBarBorder),
       shadowElevation = if (ext.isDark) 0.dp else 8.dp,
     ) {
       BoxWithConstraints(
@@ -964,7 +1052,7 @@ fun UGymBottomBar(
                 .clip(CircleShape)
                 .background(
                   if (isDragging) MaterialTheme.colorScheme.surfaceContainerLow
-                  else Color.Transparent,
+                  else ext.accentSoftBg,
                 )
                 .border(
                   width = 1.dp,
@@ -1076,13 +1164,13 @@ private fun RowScope.BottomNavItem(
   ) {
     Icon(
       imageVector = icon,
-      contentDescription = label,
+      contentDescription = null,
       tint = color,
       modifier = Modifier.size(19.dp),
     )
     Text(
       text = label,
-      style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.5.sp, lineHeight = 11.sp),
+      style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 13.sp),
       color = color,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
@@ -1091,56 +1179,41 @@ private fun RowScope.BottomNavItem(
 }
 
 /**
- * Crisp dynamic QR matrix renderer matching the Figma dark/light QR visual
- * and rotating deterministic data modules each 60-second cycle seed.
+ * Renders a real, ISO/IEC 18004 scannable QR code (ECC Level M, Byte mode)
+ * with a mandatory white quiet zone so turnstiles and phone scanners can read it in both themes.
  */
 @Composable
 fun DynamicQrMatrixCanvas(
   seed: Int,
   modifier: Modifier = Modifier,
   payload: String? = null,
-  foregroundColor: Color = Color(0xFFE4E6EB),
+  foregroundColor: Color = Color.Black,
 ) {
-  val fg = foregroundColor
-  val effectiveSeed = if (!payload.isNullOrBlank()) payload.hashCode() else seed
-  Canvas(modifier = modifier) {
-    val scale = size.width / 120f
-    val strokeW = 4.5f * scale
+  val strings = LocalUGymStrings.current
+  val effectivePayload = if (!payload.isNullOrBlank()) payload else "ugym-pass-$seed"
+  val matrix = remember(effectivePayload) { QrCodeEncoder.encode(effectivePayload) }
+  Canvas(
+    modifier =
+      modifier
+        .background(Color.White, RoundedCornerShape(12.dp))
+        .semantics { contentDescription = strings.qrCodeContentDesc },
+  ) {
+    val quietModules = 4f
+    val totalModules = matrix.size + quietModules * 2f
+    val moduleSize = minOf(size.width, size.height) / totalModules
+    val startX = (size.width - totalModules * moduleSize) / 2f + quietModules * moduleSize
+    val startY = (size.height - totalModules * moduleSize) / 2f + quietModules * moduleSize
 
-    fun drawFinder(x: Float, y: Float) {
-      drawRect(
-        color = fg,
-        topLeft = Offset(x * scale, y * scale),
-        size = Size(28f * scale, 28f * scale),
-        style = Stroke(width = strokeW),
-      )
-      drawRect(
-        color = fg,
-        topLeft = Offset((x + 8f) * scale, (y + 8f) * scale),
-        size = Size(12f * scale, 12f * scale),
-      )
-    }
+    drawRect(color = Color.White, size = size)
 
-    drawFinder(8f, 8f)
-    drawFinder(84f, 8f)
-    drawFinder(8f, 84f)
-
-    val cell = 6f
-    for (row in 0..15) {
-      for (col in 0..15) {
-        val x = 10f + col * cell
-        val y = 10f + row * cell
-        val inTopLeft = row < 5 && col < 5
-        val inTopRight = row < 5 && col > 10
-        val inBottomLeft = row > 10 && col < 5
-        if (inTopLeft || inTopRight || inBottomLeft) continue
-
-        val hash = ((row * 31 + col * 17 + effectiveSeed * 13) xor (row * col + effectiveSeed * 7)) and 0xFF
-        if (hash % 2 == 0 || (row == 6 && col % 2 == 0) || (col == 6 && row % 2 == 0)) {
+    for (r in 0 until matrix.size) {
+      for (c in 0 until matrix.size) {
+        if (matrix[r, c]) {
           drawRect(
-            color = fg,
-            topLeft = Offset(x * scale, y * scale),
-            size = Size((cell - 0.5f) * scale, (cell - 0.5f) * scale),
+            color = foregroundColor,
+            topLeft = Offset(startX + c * moduleSize, startY + r * moduleSize),
+            // +0.5px overlap prevents anti-aliasing hairline gaps between adjacent modules
+            size = Size(moduleSize + 0.5f, moduleSize + 0.5f),
           )
         }
       }
@@ -1204,9 +1277,16 @@ fun UGymFormField(
   label: String? = null,
   placeholder: String? = null,
   leadingIcon: ImageVector? = null,
+  trailingIcon: (@Composable () -> Unit)? = null,
   keyboardType: KeyboardType = KeyboardType.Text,
+  imeAction: ImeAction = ImeAction.Default,
+  keyboardActions: KeyboardActions = KeyboardActions.Default,
   visualTransformation: VisualTransformation = VisualTransformation.None,
   singleLine: Boolean = true,
+  maxLines: Int = if (singleLine) 1 else 4,
+  isError: Boolean = false,
+  supportingText: String? = null,
+  enabled: Boolean = true,
   fieldModifier: Modifier = Modifier,
 ) {
   Column(
@@ -1217,19 +1297,21 @@ fun UGymFormField(
       Text(
         text = label,
         style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
     OutlinedTextField(
       value = value,
       onValueChange = onValueChange,
+      enabled = enabled,
+      isError = isError,
       placeholder =
         if (!placeholder.isNullOrBlank()) {
           {
             Text(
               text = placeholder,
               style = MaterialTheme.typography.bodyMedium,
-              color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
+              color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
@@ -1250,8 +1332,23 @@ fun UGymFormField(
         } else {
           null
         },
+      trailingIcon = trailingIcon,
+      supportingText =
+        if (!supportingText.isNullOrBlank()) {
+          {
+            Text(
+              text = supportingText,
+              style = MaterialTheme.typography.bodySmall,
+              color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+        } else {
+          null
+        },
       singleLine = singleLine,
-      keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+      maxLines = maxLines,
+      keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
+      keyboardActions = keyboardActions,
       visualTransformation = visualTransformation,
       shape = RoundedCornerShape(12.dp),
       textStyle = MaterialTheme.typography.bodyMedium,
@@ -1261,11 +1358,20 @@ fun UGymFormField(
           unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
           focusedBorderColor = MaterialTheme.colorScheme.primary,
           unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+          errorBorderColor = MaterialTheme.colorScheme.error,
           focusedTextColor = MaterialTheme.colorScheme.onSurface,
           unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
           cursorColor = MaterialTheme.colorScheme.primary,
         ),
-      modifier = Modifier.fillMaxWidth().then(fieldModifier),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .semantics {
+            if (!label.isNullOrBlank()) {
+              contentDescription = label
+            }
+          }
+          .then(fieldModifier),
     )
   }
 }
@@ -1277,6 +1383,7 @@ fun UGymFormActions(
   onCancel: () -> Unit,
   onConfirm: () -> Unit,
   confirmEnabled: Boolean = true,
+  isConfirmLoading: Boolean = false,
   modifier: Modifier = Modifier,
 ) {
   Row(
@@ -1286,12 +1393,14 @@ fun UGymFormActions(
     UGymSecondaryButton(
       text = cancelText,
       onClick = onCancel,
+      enabled = !isConfirmLoading,
       modifier = Modifier.weight(1f),
     )
     UGymPrimaryButton(
       text = confirmText,
       onClick = onConfirm,
-      enabled = confirmEnabled,
+      enabled = confirmEnabled && !isConfirmLoading,
+      isLoading = isConfirmLoading,
       modifier = Modifier.weight(1.25f),
     )
   }
@@ -1307,29 +1416,32 @@ fun UGymPrimaryButton(
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
   enabled: Boolean = true,
+  isLoading: Boolean = false,
   leadingIcon: ImageVector? = null,
-  height: androidx.compose.ui.unit.Dp = 46.dp,
+  height: androidx.compose.ui.unit.Dp = 48.dp,
 ) {
   val ext = UGymThemeDefaults.extendedColors
   val haptic = LocalHapticFeedback.current
   val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
-  val scale by animateFloatAsState(if (pressed && enabled) 0.97f else 1f, label = "cta_scale")
+  val isInteractive = enabled && !isLoading
+  val scale by animateFloatAsState(if (pressed && isInteractive) 0.97f else 1f, label = "cta_scale")
 
   Button(
     onClick = {
+      if (isLoading) return@Button
       haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
       onClick()
     },
-    enabled = enabled,
+    enabled = isInteractive,
     interactionSource = interactionSource,
     shape = CircleShape,
     colors =
       ButtonDefaults.buttonColors(
         containerColor = ext.ctaContainer,
         contentColor = ext.onCtaContainer,
-        disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        disabledContainerColor = if (isLoading) ext.ctaContainer.copy(alpha = 0.85f) else MaterialTheme.colorScheme.surfaceContainerHigh,
+        disabledContentColor = if (isLoading) ext.onCtaContainer else MaterialTheme.colorScheme.onSurfaceVariant,
       ),
     contentPadding = PaddingValues(horizontal = 16.dp),
     modifier =
@@ -1340,20 +1452,28 @@ fun UGymPrimaryButton(
           scaleY = scale
         },
   ) {
-    if (leadingIcon != null) {
-      Icon(
-        imageVector = leadingIcon,
-        contentDescription = null,
+    if (isLoading) {
+      CircularProgressIndicator(
+        color = ext.onCtaContainer,
+        strokeWidth = 2.dp,
         modifier = Modifier.size(18.dp),
       )
-      Spacer(modifier = Modifier.width(6.dp))
+    } else {
+      if (leadingIcon != null) {
+        Icon(
+          imageVector = leadingIcon,
+          contentDescription = null,
+          modifier = Modifier.size(18.dp),
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+      }
+      Text(
+        text = text,
+        style = MaterialTheme.typography.labelLarge,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
     }
-    Text(
-      text = text,
-      style = MaterialTheme.typography.labelLarge,
-      maxLines = 1,
-      overflow = TextOverflow.Ellipsis,
-    )
   }
 }
 
@@ -1368,11 +1488,14 @@ fun UGymSecondaryButton(
   enabled: Boolean = true,
   leadingIcon: ImageVector? = null,
   iconTint: Color = MaterialTheme.colorScheme.onSurface,
-  height: androidx.compose.ui.unit.Dp = 46.dp,
+  height: androidx.compose.ui.unit.Dp = 48.dp,
 ) {
   val interactionSource = remember { MutableInteractionSource() }
   val pressed by interactionSource.collectIsPressedAsState()
   val scale by animateFloatAsState(if (pressed && enabled) 0.97f else 1f, label = "sec_cta_scale")
+  val borderColor =
+    if (enabled) MaterialTheme.colorScheme.outline
+    else MaterialTheme.colorScheme.outlineVariant
 
   Surface(
     modifier =
@@ -1392,7 +1515,7 @@ fun UGymSecondaryButton(
         ),
     shape = CircleShape,
     color = Color.Transparent,
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    border = BorderStroke(1.dp, borderColor),
   ) {
     Row(
       modifier = Modifier.padding(horizontal = 14.dp),
@@ -1403,7 +1526,7 @@ fun UGymSecondaryButton(
         Icon(
           imageVector = leadingIcon,
           contentDescription = null,
-          tint = iconTint,
+          tint = if (enabled) iconTint else MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.size(17.dp),
         )
         Spacer(modifier = Modifier.width(6.dp))
@@ -1487,9 +1610,10 @@ fun XThinProgressBar(
   fillColor: Color = MaterialTheme.colorScheme.primary,
   trackColor: Color = MaterialTheme.colorScheme.outlineVariant,
 ) {
+  val clampedProgress = progress.coerceIn(0f, 1f)
   val animatedProgress by
     animateFloatAsState(
-      targetValue = progress.coerceIn(0f, 1f),
+      targetValue = clampedProgress,
       animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
       label = "x_thin_progress",
     )
@@ -1499,7 +1623,10 @@ fun XThinProgressBar(
         .fillMaxWidth()
         .height(3.dp)
         .clip(CircleShape)
-        .background(trackColor),
+        .background(trackColor)
+        .semantics {
+          progressBarRangeInfo = ProgressBarRangeInfo(clampedProgress, 0f..1f)
+        },
   ) {
     if (animatedProgress > 0f) {
       Box(
